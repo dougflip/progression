@@ -68,7 +68,8 @@ a per-section override. A role you leave out plays the default. Each entry is
 `{ "kind": "builtin", "id": … }`, and a patch only plays its own role:
 
 - chords: `pad-v1` (the default: a soft synth pad), `piano-v1` (a sampled acoustic
-  piano), `epiano-fm-v1` (an electric piano, Rhodes-like)
+  piano), `epiano-fm-v1` (an electric piano, Rhodes-like), `crunch-v1` (a gritty,
+  amp-like sawtooth stab: rock, punk, funk rhythm parts)
 - bass: `bass-v1` (the default: a synth bass), `bass-electric-v1` (a sampled
   electric bass)
 - drums: `kit-v1`
