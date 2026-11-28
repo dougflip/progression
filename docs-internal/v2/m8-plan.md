@@ -50,7 +50,7 @@ Every chunk, design or build, keeps to these. A review checkpoint checks them ac
 
 | #   | Chunk                                                           | Kind   | Status      |
 | --- | --------------------------------------------------------------- | ------ | ----------- |
-| 1   | Mockup sync                                                     | design | not started |
+| 1   | Mockup sync                                                     | design | done        |
 | 2   | Sound pickers, runtime states, Settings                         | design | not started |
 | 3   | Loops sheet                                                     | design | not started |
 | 4   | Links, import, library                                          | design | not started |
@@ -77,9 +77,11 @@ Make the mockup match what's built, without designing anything new. Replace the 
 
 Done when: the Data sheet's JSON for every mode would validate against `schema.ts`.
 
+Result: the mockup's data layer is ported from the real code (numerals, spelling, styles, generator, `lapKeys`, patches) and its starters and "shared link" song are the fixtures. Checked by running the mockup headlessly through backing, composer, shared-link and library flows and validating every Data-sheet object with the Zod schema (132 checks, all valid). The "shared link" song is `song-overrides-slash-pitches` plus two custom patches and swing 50%.
+
 ### 2. Sound pickers, runtime states, Settings
 
-- **Sound label map**: a display name (and short description) for every built-in patch, in one place the app will import.
+- **Sound label map**: a display name (and short description) for every built-in patch, in one place the app will import. The mockup's `BUILTIN_PATCHES` labels (Pad, Piano, …) are stand-ins to replace.
 - **Backing-track sounds**: a 🎹 chord-sound pill on the play view (and 🎸 bass sound: decide pill vs combined "Sounds" pill); per-section overrides on backing Edit section cards. Built-ins only. The player header shows the section's sound, marked when overridden.
 - **Runtime states**: "Loading sounds…" after ▶ (and cancel), the playback-error banner (paused on a bar; ▶ resumes), a sampler that failed to load (falls back to the synth: say so or not?).
 - **⚙ Settings sheet**: theme, keep-awake, loop offset, silence while recording, sound credits (`SOUND_CREDITS`). Replaces the ◐ button.
@@ -125,4 +127,11 @@ Whole-app review against this checklist; e2e coverage of the main flows; docs (`
 
 Add questions found during a chunk here, with the chunk number.
 
-- (none yet)
+- (1) An unreadable progression isn't saved: the mockup keeps the text as a draft, shows the parse error inline, and the section keeps playing its last good progression. Confirm this as the rule for every field whose text can be invalid.
+- (1) Where is a song's default meter edited? The play view shows it read-only; decisions list only tempo, swing and voicing as composer pills.
+- (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 8)
+- (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 2 or 8)
+- (1) The section editor's "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Keep it? (chunk 8)
+- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 8)
+- (1) Backing section-card override pickers still read "Song default" without the value; the composer's Section settings now use "Song default (_value_)". (chunk 2)
+- (1) 🎛 Instruments isn't in the checklist's icon list. (chunk 5)
