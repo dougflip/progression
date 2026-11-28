@@ -25,10 +25,10 @@ import type { PlayScope, Position } from "../model/runtime";
 import type { DeepReadonly, NonEmpty } from "../model/types";
 import { generateSong } from "./generate";
 import { formatNumeral } from "./numerals";
-import { effectiveSettings, findSection, lapKeys } from "./settings";
+import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
 import type { Styles } from "./styles";
-import { chordName } from "./theory";
+import { chordName } from "./spelling";
 
 type R<T> = DeepReadonly<T>;
 
@@ -50,6 +50,7 @@ export type SectionSettings =
       bass: Setting<Variant>;
       tempo: Setting<Bpm>;
       voicing: Setting<Voicing>; // song-level only in backing tracks
+      instruments: Record<Role, Setting<R<PatchRef>>>;
     }
   | {
       kind: "song";
@@ -82,6 +83,11 @@ export function sectionSettings(doc: R<Doc>, sectionId: SectionId): SectionSetti
 function backingSettings(bt: R<BackingTrack>, sectionId: SectionId): SectionSettings {
   const s = bt.sections.find((x) => x.id === sectionId);
   if (!s) throw new Error(`no section with id "${sectionId}"`);
+  const instrument = (role: Role) =>
+    setting<R<PatchRef>>(
+      s.instruments?.[role],
+      bt.instruments?.[role] ?? DEFAULT_INSTRUMENTS[role],
+    );
   return {
     kind: "backingTrack",
     style: setting(s.style, bt.style),
@@ -89,6 +95,11 @@ function backingSettings(bt: R<BackingTrack>, sectionId: SectionId): SectionSett
     bass: setting(s.bass, bt.bass),
     tempo: setting(s.tempo, bt.tempo),
     voicing: { value: bt.voicing, from: "song" },
+    instruments: {
+      chords: instrument("chords"),
+      bass: instrument("bass"),
+      drums: instrument("drums"),
+    },
   };
 }
 

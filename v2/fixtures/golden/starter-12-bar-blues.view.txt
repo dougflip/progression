@@ -4,7 +4,7 @@
 arrangement: 0:A
 
 [arr 0] A · lap 0 key C · 12 bars of 192 ticks
-  settings: style=rock drums=simple bass=busy tempo=120 voicing=voice-lead-loop
+  settings: style=rock drums=simple bass=busy tempo=120 voicing=voice-lead-loop instruments(chords=pad-v1 bass=bass-v1 drums=kit-v1)
   chip #0 I7       C7        bars 0,1,2,3
   chip #1 IV7      F7        bars 4,5
   chip #2 I7       C7        bars 6,7

@@ -6,8 +6,8 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 ## Status
 
-- **Done (merged):** 1 Foundation (#55), 2 Pure core (#56), 3 Engine + bench (#57), 4 Engine complete (#59), 5 Sound (#60).
-- **In review:** 6 Looper, on branch `v2-m6-looper`: model, storage, playback, recording and the bench panel are built; PR open, manual checks pending. New e2e tests for the whole v2 app come with M8.
+- **Done (merged):** 1 Foundation (#55), 2 Pure core (#56), 3 Engine + bench (#57), 4 Engine complete (#59), 5 Sound (#60), 6 Looper (#61).
+- **In review:** 7 Agent skill, on branch `v2-m7-agent-skill`: the link/check/show/expand commands, JSON Schema, skill and parts guide are built; backing tracks can pick built-in sounds; chord names are spelled by letter. PR open. New e2e tests for the whole v2 app come with M8.
 - Update this section when a milestone merges.
 
 ## Ground rules (every milestone)
@@ -101,11 +101,12 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 **Goal:** natural language → a song that opens in the app.
 
-- Schema docs generated from Zod (`z.toJSONSchema()`) plus a short authoring guide with examples (the fixtures).
-- A script: validate JSON → encode → print the `/progression/v2/?s=…` link.
-- A Claude skill that uses both.
+- `npm run agent -- schema`: the JSON Schema, generated from Zod (`z.toJSONSchema()`), one `$defs` entry per named type.
+- `npm run agent -- link <file>`: validate (schema, cross-field rules, no takes, one pass through the core) → summary (sections, chord names, length) → the `/progression/v2/?s=…` link. Runs the TS source via Vite; nothing generated.
+- `npm run agent -- show <file>` (drum grid + bass note names, for checking parts) and `expand <file>` (a backing track as editable song JSON).
+- The `progression-song` skill (`.claude/skills/`), plus `parts.md` for writing drums and bass by hand (tick counts, the kit, bass registers, tested patterns, limits): when to use a backing track vs a song, numerals, ticks, instruments, practice, two examples; the fixtures as further examples.
 
-**Tests:** every fixture round-trips through the script; the skill's examples validate.
+**Tests:** every fixture round-trips through the script; the skill's examples and every pattern in `parts.md` validate; every backing fixture expands to a valid song.
 **You'll check:** ask for a few songs in plain English and open the links.
 
 ## 8. UI
@@ -114,7 +115,7 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 - Play view (home), Mix, Share.
 - Library: Scratch, starters, import, shared links, autosave.
-- Backing-track editing; then the composer (song overview, section editor, Regenerate, instruments).
+- Backing-track editing, including a sound picker (track and per-section `instruments`, built-ins only; not in the mockup yet); then the composer (song overview, section editor, Regenerate, instruments).
 
 **Tests:** component tests for the editing screens; e2e tests for the main flows (v1's Playwright setup).
 **You'll check:** the mockup's flows on phone and laptop.

@@ -35,6 +35,28 @@ describe("sectionSettings", () => {
       bass: { value: "busy", from: "section" },
       tempo: { value: 120, from: "section" },
       voicing: { value: "root", from: "song" },
+      instruments: {
+        chords: { value: { kind: "builtin", id: "pad-v1" }, from: "song" },
+        bass: { value: { kind: "builtin", id: "bass-v1" }, from: "song" },
+        drums: { value: { kind: "builtin", id: "kit-v1" }, from: "song" },
+      },
+    });
+  });
+
+  it("backing track: instruments come from the section, else the track, else the default", () => {
+    const withSounds = BackingTrack.parse({
+      ...bt,
+      instruments: { chords: { kind: "builtin", id: "piano-v1" } },
+      sections: [
+        bt.sections[0],
+        { ...bt.sections[1], instruments: { bass: { kind: "builtin", id: "bass-electric-v1" } } },
+      ],
+    });
+    const s = sectionSettings(withSounds, id("b"));
+    expect(s.instruments).toEqual({
+      chords: { value: { kind: "builtin", id: "piano-v1" }, from: "song" },
+      bass: { value: { kind: "builtin", id: "bass-electric-v1" }, from: "section" },
+      drums: { value: { kind: "builtin", id: "kit-v1" }, from: "song" },
     });
   });
 

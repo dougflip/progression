@@ -15,7 +15,7 @@ import { generateSong } from "./generate";
 import { scheduleBar } from "./schedule";
 import { DEFAULT_PRACTICE, findSection } from "./settings";
 import { STYLES } from "./styles";
-import { chordName, midiName, usesFlats } from "./theory";
+import { chordName, keyAccidentals, midiName } from "./spelling";
 import { playerView, type Setting } from "./view";
 import { nextPosition } from "./transport";
 
@@ -58,7 +58,7 @@ function format(name: string, { source, bars }: ReturnType<typeof play>): string
   const lines = [`# ${name}: ${bars.length} bars from the top (advance forced to auto)`, ""];
   bars.forEach((b, i) => {
     const section = findSection(source.song, b.sectionId);
-    const flats = usesFlats(b.key);
+    const accidentals = keyAccidentals(b.key);
     const { beatsPerBar, beatUnit } = b.meter;
     lines.push(
       `bar ${i + 1} · ${section.name} [arr ${b.position.arrIdx}] bar ${b.position.bar + 1}/${section.bars}` +
@@ -69,13 +69,13 @@ function format(name: string, { source, bars }: ReturnType<typeof play>): string
       lines.push(
         `  chord  ${pad(num(c.time), 7)} +${pad(num(c.duration), 7)} ` +
           `${pad(`#${c.chordIndex} ${formatNumeral(chord)}`, 14)} ${pad(chordName(chord, b.key), 9)} ` +
-          `${pad(c.midi.map((m) => midiName(m, flats)).join(" "), 18)} ${c.instrument.id}` +
+          `${pad(c.midi.map((m) => midiName(m, accidentals)).join(" "), 18)} ${c.instrument.id}` +
           (c.continued ? "  (held)" : ""),
       );
     }
     for (const n of b.parts.bass) {
       lines.push(
-        `  bass   ${pad(num(n.time), 7)} +${pad(num(n.duration), 7)} ${pad(midiName(n.midi, flats), 5)} ${n.instrument.id}`,
+        `  bass   ${pad(num(n.time), 7)} +${pad(num(n.duration), 7)} ${pad(midiName(n.midi, accidentals), 5)} ${n.instrument.id}`,
       );
     }
     const hits = new Map<string, string[]>();
@@ -87,7 +87,8 @@ function format(name: string, { source, bars }: ReturnType<typeof play>): string
     for (const l of b.loops) {
       lines.push(`  loop   ${l.takeId} gain ${l.gain} bar ${l.barInTake + 1}/${l.bars}`);
     }
-    if (b.voicing) lines.push(`  voicing → ${b.voicing.map((m) => midiName(m, flats)).join(" ")}`);
+    if (b.voicing)
+      lines.push(`  voicing → ${b.voicing.map((m) => midiName(m, accidentals)).join(" ")}`);
   });
   return lines.join("\n") + "\n";
 }

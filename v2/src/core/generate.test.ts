@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BackingSection as BackingSectionSchema,
   BackingTrack,
+  DEFAULT_INSTRUMENTS,
   Song,
   type SectionId,
   type SectionSeed,
@@ -210,5 +211,55 @@ describe("backing-track takes", () => {
       ],
     });
     expect(r.error?.issues[0]?.message).toBe("take is 3 bars; the section has 2");
+  });
+});
+
+describe("backing-track instruments", () => {
+  const recipe = (extra: object, sectionExtra: object = {}) =>
+    BackingTrack.parse({
+      version: 2,
+      kind: "backingTrack",
+      title: "Sounds",
+      key: "C",
+      tempo: 120,
+      style: { kind: "builtin", id: "rock" },
+      drums: "simple",
+      bass: "simple",
+      voicing: "voice-lead",
+      ...extra,
+      sections: [
+        { id: "a", name: "A", progression: "I IV", barsPerChord: 1, ...sectionExtra },
+        { id: "b", name: "B", progression: "V", barsPerChord: 1 },
+      ],
+      arrangement: ["a", "b"],
+    });
+  const PIANO = { kind: "builtin", id: "piano-v1" } as const;
+  const EPIANO = { kind: "builtin", id: "epiano-fm-v1" } as const;
+  const EBASS = { kind: "builtin", id: "bass-electric-v1" } as const;
+
+  it("are the defaults when the recipe names none", () => {
+    const song = generateSong(recipe({}), STYLES);
+    expect(song.instruments).toEqual(DEFAULT_INSTRUMENTS);
+    expect(song.sections[0].overrides.instruments).toBeUndefined();
+  });
+
+  it("become the song's instruments; a role left out plays its default", () => {
+    const song = generateSong(recipe({ instruments: { chords: PIANO, bass: EBASS } }), STYLES);
+    expect(song.instruments).toEqual({
+      chords: PIANO,
+      bass: EBASS,
+      drums: DEFAULT_INSTRUMENTS.drums,
+    });
+    expect(Song.safeParse(song).error).toBeUndefined();
+  });
+
+  it("a section's become its overrides", () => {
+    const song = generateSong(
+      recipe({ instruments: { chords: PIANO } }, { instruments: { chords: EPIANO } }),
+      STYLES,
+    );
+    expect(song.sections[0].overrides.instruments).toEqual({ chords: EPIANO });
+    expect(song.sections[1]!.overrides.instruments).toBeUndefined();
+    expect(Song.safeParse(song).error).toBeUndefined();
   });
 });

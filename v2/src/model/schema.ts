@@ -306,9 +306,13 @@ export const BUILTIN_PATCH_ROLE: Record<BuiltinPatchId, "chords" | "bass" | "dru
   "bass-electric-v1": "bass",
 };
 
+/** A built-in patch: the only kind a backing track can use (it has no `patches`). */
+export const BuiltinPatchRef = z.strictObject({ kind: z.literal("builtin"), id: BuiltinPatchId });
+export type BuiltinPatchRef = z.infer<typeof BuiltinPatchRef>;
+
 /** Either a built-in, or a custom patch embedded in `Song.patches`. */
 export const PatchRef = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("builtin"), id: BuiltinPatchId }),
+  BuiltinPatchRef,
   z.strictObject({ kind: z.literal("custom"), id: PatchId }),
 ]);
 export type PatchRef = z.infer<typeof PatchRef>;
@@ -429,6 +433,13 @@ export const DEFAULT_INSTRUMENTS: Record<Role, PatchRef> = {
 export const InstrumentMap = keyedMap(Role, PatchRef, DEFAULT_INSTRUMENTS);
 export type InstrumentMap = z.infer<typeof InstrumentMap>;
 
+/**
+ * A backing track's sounds: built-ins only, any subset of roles. Kept as given (no
+ * defaults filled in): a role left out plays its default, applied by `generateSong`.
+ */
+export const BackingInstruments = z.partialRecord(Role, BuiltinPatchRef);
+export type BackingInstruments = z.infer<typeof BackingInstruments>;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Styles: the generator's input data
 // ─────────────────────────────────────────────────────────────────────────────
@@ -539,6 +550,27 @@ function checkArrangement(arrangement: readonly string[], ids: readonly string[]
   });
 }
 
+/** A built-in patch only plays its own role (`pad-v1` chords, …). */
+function checkBuiltinRole(ref: BuiltinPatchRef, role: Role, path: Path, ctx: Ctx) {
+  if (BUILTIN_PATCH_ROLE[ref.id] !== role) {
+    ctx.addIssue({
+      code: "custom",
+      path,
+      message: `"${ref.id}" is a ${BUILTIN_PATCH_ROLE[ref.id]} patch, not ${role}`,
+    });
+  }
+}
+
+function checkBackingInstruments(
+  instruments: BackingInstruments | undefined,
+  path: Path,
+  ctx: Ctx,
+) {
+  for (const [role, ref] of Object.entries(instruments ?? {})) {
+    checkBuiltinRole(ref, role as Role, [...path, role], ctx);
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Loops: recorded takes (audio lives on the device, in IndexedDB)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -599,11 +631,14 @@ export const BackingSection = z
     drums: Variant.optional(),
     bass: Variant.optional(),
     tempo: Bpm.optional(),
+    /** Sounds for this section, per role; a role left out uses the track's. */
+    instruments: BackingInstruments.optional(),
     /** Recorded takes; carried into the generated song's section. Omitted = none. */
     loops: z.array(LoopTake).optional(),
   })
   .superRefine((section, ctx) => {
     checkProgressionBars(section, ctx);
+    checkBackingInstruments(section.instruments, ["instruments"], ctx);
     const parsed = parseProgression(section.progression);
     if (parsed.ok && section.loops) {
       checkTakes(section.loops, progressionBars(parsed.chords, section.barsPerChord), [], ctx);
@@ -622,11 +657,14 @@ export const BackingTrack = z
     drums: Variant,
     bass: Variant,
     voicing: Voicing,
+    /** Sounds per role (built-ins only). Omitted, or a role left out = the default. */
+    instruments: BackingInstruments.optional(),
     sections: nonEmpty(BackingSection),
     arrangement: nonEmpty(SectionId), // repeats allowed
     // Always 4/4, straight. Later (additive): meter?, swing?
   })
   .superRefine((bt, ctx) => {
+    checkBackingInstruments(bt.instruments, ["instruments"], ctx);
     const ids = bt.sections.map((s) => s.id);
     checkUniqueIds(ids, ["sections"], ctx, "section");
     checkArrangement(bt.arrangement, ids, ctx);
@@ -754,13 +792,7 @@ export const Song = z
           });
         }
       }
-      if (ref.kind === "builtin" && BUILTIN_PATCH_ROLE[ref.id] !== role) {
-        ctx.addIssue({
-          code: "custom",
-          path,
-          message: `"${ref.id}" is a ${BUILTIN_PATCH_ROLE[ref.id]} patch, not ${role}`,
-        });
-      }
+      if (ref.kind === "builtin") checkBuiltinRole(ref, role, path, ctx);
     };
     for (const role of Role.options) checkRef(song.instruments[role], role, ["instruments", role]);
 

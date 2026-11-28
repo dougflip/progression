@@ -1,5 +1,6 @@
 /**
- * Music theory: keys, scale steps, chord qualities, names. Pure data and lookups.
+ * Music theory: the pitch math (keys, scale steps, chord tones). Pure data and lookups.
+ * How pitches are named for display is in `spelling.ts`.
  * v1 parity notes are inline; deliberate differences are called out.
  */
 
@@ -25,46 +26,6 @@ export const KEY_PC: Record<KeyName, number> = {
   Bb: 10,
   B: 11,
 };
-
-export const SHARP_NAMES = [
-  "C",
-  "C#",
-  "D",
-  "D#",
-  "E",
-  "F",
-  "F#",
-  "G",
-  "G#",
-  "A",
-  "A#",
-  "B",
-] as const satisfies readonly KeyName[];
-export const FLAT_NAMES = [
-  "C",
-  "Db",
-  "D",
-  "Eb",
-  "E",
-  "F",
-  "Gb",
-  "G",
-  "Ab",
-  "A",
-  "Bb",
-  "B",
-] as const satisfies readonly KeyName[];
-
-/** Keys whose chord names are spelled with flats (v1's FLAT_KEYS). Every other key uses sharps. */
-const FLAT_KEYS: ReadonlySet<KeyName> = new Set(["F", "Bb", "Eb", "Ab", "Db", "Gb"]);
-
-export function usesFlats(key: KeyName): boolean {
-  return FLAT_KEYS.has(key);
-}
-
-export function pcName(pc: number, flats: boolean): KeyName {
-  return (flats ? FLAT_NAMES : SHARP_NAMES)[mod12(pc)]!;
-}
 
 export function mod12(n: number): number {
   return ((n % 12) + 12) % 12;
@@ -93,23 +54,6 @@ export const MINORISH: Record<ChordQuality, boolean> = {
   dim7: true,
   mMaj7: true,
   dom7sus4: false,
-};
-
-/** Suffix after the root in chord names (v1's QUALITY_DISPLAY). */
-export const QUALITY_NAME: Record<ChordQuality, string> = {
-  major: "",
-  minor: "m",
-  maj7: "maj7",
-  m7: "m7",
-  dom7: "7",
-  dim: "dim",
-  aug: "aug",
-  sus2: "sus2",
-  sus4: "sus4",
-  m7b5: "m7b5",
-  dim7: "dim7",
-  mMaj7: "mMaj7",
-  dom7sus4: "7sus4",
 };
 
 /**
@@ -154,20 +98,4 @@ export function chordToneSemitones(quality: ChordQuality, tone: ChordTone): numb
     case 13:
       return 21;
   }
-}
-
-/** A chord's name in a key, e.g. ♭VII7 in Eb → "Db7"; IV/I in C → "F/C". Spelling follows the key. */
-export function chordName(
-  chord: { root: ScaleStep; quality: ChordQuality; bass?: ScaleStep },
-  key: KeyName,
-): string {
-  const flats = usesFlats(key);
-  const tonic = KEY_PC[key];
-  const name = pcName(tonic + stepSemitones(chord.root), flats) + QUALITY_NAME[chord.quality];
-  return chord.bass ? `${name}/${pcName(tonic + stepSemitones(chord.bass), flats)}` : name;
-}
-
-/** MIDI note name for display, e.g. 60 → "C4" (Tone/v1 octave numbering). */
-export function midiName(midi: number, flats = false): string {
-  return pcName(midi, flats) + (Math.floor(midi / 12) - 1);
 }

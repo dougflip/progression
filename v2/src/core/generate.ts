@@ -4,6 +4,8 @@
  * A generated section is 4/4. Each chord lasts its `:bars` or the section's
  * bars-per-chord; every bar repeats the style's one-bar drum pattern and the bass
  * phrase for the chord sounding at that bar (`major` or `minor` by its quality).
+ * Instruments (built-ins only) become the song's instruments and section
+ * overrides; a role the recipe leaves out plays its default.
  */
 
 import {
@@ -11,6 +13,7 @@ import {
   type BackingTrack,
   type ChordEvent,
   type DrumHits,
+  type InstrumentMap,
   type NoteEvent,
   type Section,
   type SectionId,
@@ -99,7 +102,7 @@ export function generateSong(bt: R<BackingTrack>, styles: Styles): Song {
     key: bt.key,
     ppq: PPQ,
     defaults: { tempo: bt.tempo, meter: { ...FOUR_FOUR }, swing: 0, voicing: bt.voicing },
-    instruments: structuredClone(DEFAULT_INSTRUMENTS),
+    instruments: structuredClone({ ...DEFAULT_INSTRUMENTS, ...bt.instruments }) as InstrumentMap,
     patches: {},
     sections: bt.sections.map((s) => {
       const seed: SectionSeed = {
@@ -111,6 +114,7 @@ export function generateSong(bt: R<BackingTrack>, styles: Styles): Song {
       };
       const section = buildSection(s.id, s.name, seed, styles);
       if (s.tempo !== undefined) section.overrides.tempo = s.tempo;
+      if (s.instruments) section.overrides.instruments = structuredClone(s.instruments);
       if (s.loops) section.loops = structuredClone(s.loops) as LoopTake[]; // recorded takes ride along
       return section;
     }) as Song["sections"],

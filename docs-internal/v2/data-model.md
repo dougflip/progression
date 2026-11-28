@@ -55,13 +55,14 @@ Mixer levels and mutes bypass the loop: `setLevels` / `setMutes` change channel 
   - Bass: two octaves below that chord root. `chordTone` resolves relative to it. `scaleDegree` / `chromatic` resolve relative to the tonic in the bass register (where tone 1 of a I chord lands), so they don't move with the chord. `octave` shifts by 12 per step.
   - Cycle laps stay within a tritone of the first lap's key (−5…+6 semitones), as in v1.
 - **Chord tones**: 1/3/5/7 come from the quality (sus chords: 3 = the suspended note; triads: 7 = maj7 for major, ♭7 for minor/aug/sus, °7 for dim); 9/11/13 are natural extensions. A `chordTone` note where no chord sounds is skipped. _Differs from v1:_ v1's bass read "5" from the shell voicing, so it played the 7th on maj7/m7/dom7 chords; v2 plays the fifth.
+- **Chord names** (display only; `core/spelling.ts`) are spelled by letter: a step's letter is the key's letter + (degree − 1), so ♭VII in C is Bb, ♭VI in Eb is Cb, IV in Gb is Cb. A name that would need a double flat/sharp falls back to the simpler enharmonic (♭VI in Db → A). _Differs from v1:_ v1 named roots from a sharp or flat table by pitch class (♭VII in C → A#). Note names with no scale step behind them (MIDI notes, lap keys) still use the tables.
 - **Slash chords** (`ChordEvent.bass`): bass tone 1 becomes the slash note, the nearest one to the chord's bass root (−5…+6 semitones); other tones and the chord voicing are unchanged.
 - **Held chords**: a chord is struck once and rings for its duration. A bar it continues into lists it with `continued: true`; the engine strikes it only when playback starts or jumps into that bar.
 - **Voicing modes**: `root` never voice-leads; `voice-lead` leads from the previous chord across laps; `voice-lead-loop` starts fresh on the first bar of each lap (v1).
 - **Bass phrases** in styles use `major` or `minor` by the sounding chord: minor, m7, dim, m7b5, dim7, mMaj7 → `minor`; everything else → `major`.
 - **Cycle laps**: `fourths` / `fifths` start from the song key (12 laps), spelled with flats for fourths and sharps for fifths (v1); `custom` plays its keys as given. Chord names follow the lap key's spelling. A lap ends when the arrangement completes (or the section, when looping one section or in manual advance with a key jump queued). A queued section jump lands when the current section ends; a chord jump at the next bar. If that bar also ended a lap, the lap still advances.
 - **Patches**: `chords` patches play polyphonically, `bass` monophonically (a new note cuts the previous one). A synth's filter is 12 dB/octave; with an envelope its cutoff sweeps from `frequency` up `octaves` at the envelope's peak. Effects run in order after the source; reverb is v1's (a synchronous noise impulse with 10 ms pre-delay, equal-power wet/dry). A sampler pitches each note from the nearest sampled note; until its set loads (or if it fails) it plays the role's default patch.
-- **Generator**: a section's chords last their `:bars` or bars-per-chord; each bar repeats the style's one-bar drums and the bass phrase for the chord sounding in that bar.
+- **Generator**: a section's chords last their `:bars` or bars-per-chord; each bar repeats the style's one-bar drums and the bass phrase for the chord sounding in that bar. The track's `instruments` (any subset of roles) become the song's, over the defaults; a section's become its `overrides.instruments`.
 
 ## Validation rules
 
@@ -73,7 +74,7 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 - **Drums**: per instrument, sorted, unique, every tick `<` section length.
 - **Parts**: sorted by `start`, one note per start (parts are monophonic: a note is cut where the next starts); every note `start <` section length (a note may ring past the end).
 - **Loops**: take ids unique per section; `take.bars ≤ section.bars` (a backing section's bars come from its progression).
-- **Instruments**: a built-in patch is only used for its own role (`pad-v1` chords, `bass-v1` bass, `kit-v1` drums); every `PatchRef` with `kind: "custom"` resolves to a key in `song.patches` whose `role` matches. Custom patches can't play drums.
+- **Instruments**: a built-in patch is only used for its own role (`pad-v1` chords, `bass-v1` bass, `kit-v1` drums), in songs and backing tracks alike; backing tracks take built-ins only (`BuiltinPatchRef`); every `PatchRef` with `kind: "custom"` resolves to a key in `song.patches` whose `role` matches. Custom patches can't play drums.
 - **Patches**: parameter ranges in `schema.ts` (times 0–10 s, volume −40…+6 dB, filter 20–20000 Hz, ≤ 4 effects); a sampler's `set` must be a known sample set.
 - **Progressions** (`BackingSection`, `SectionSeed`): every token parses (`[b#]NUMERAL[suffix][/[b#]NUMERAL][:bars]`, grammar in `core/numerals.ts`), `:bars` is 1–16, and the generated section is ≤ 64 bars.
 - **Ticks** are integers ≥ 0; durations > 0. Any tick is valid (the UI snaps; triplets need e.g. 16).
@@ -86,7 +87,7 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Player header, scrubbers (static) | `playerView(...)`: `key`, `keys`/`lap`, `arrangement`/`arrIdx`, `section`, `settings` (`from: "section"` → •), `chips` |
 | Player: active chip / bar / beat  | engine events: `chord` (`chordIndex`), `bar`, `beat`; dots = `chip.bars`, `meter`                                      |
-| Play pills (backing)              | `BackingTrack.style/drums/bass/voicing/tempo`                                                                          |
+| Play pills (backing)              | `BackingTrack.style/drums/bass/voicing/tempo/instruments`                                                              |
 | Play pills (song)                 | `Song.defaults.tempo/swing/voicing`                                                                                    |
 | Practice row                      | `Practice.cycle` (custom keys inside it), `Practice.advance`                                                           |
 | SONG scrubber                     | `doc.arrangement`; current = `Transport.at.arrIdx`; dashed = `Transport.jump` (`kind: "section"`)                      |
@@ -130,5 +131,6 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 ## Deferred (don't guess; defined in the named milestone)
 
 - **More sounds:** a real Rhodes (samples with a clear licence, or an FM oscillator kind for a synth one), upright bass, organ.
+- **Per-take timing nudge:** an optional `nudgeMs` on `LoopTake` (default 0), beside `gain`/`muted`, added to the device's loop offset (not replacing it, so device-offset changes still move every take). Takes keep the untrimmed recording, so it re-trims without re-recording; the take library would align per take instead of per device offset. (Not the planned `offset?`, which is where in the section a take starts.)
 - **Custom drum kits** (a `PatchRole` of `drums`), and more effect and oscillator kinds: additive widenings.
 - **Open question:** custom styles (v1's user-authored patterns). `StyleRef` only has `kind: "builtin"` today; a `kind: "custom"` member would be an additive widening.

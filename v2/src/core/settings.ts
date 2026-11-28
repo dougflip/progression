@@ -11,7 +11,8 @@ import type {
 } from "../model/schema";
 import { DEFAULT_MUTES } from "../model/schema";
 import type { DeepReadonly, NonEmpty } from "../model/types";
-import { FLAT_NAMES, KEY_PC, SHARP_NAMES, mod12 } from "./theory";
+import { FLAT_NAMES, SHARP_NAMES } from "./spelling";
+import { KEY_PC, mod12 } from "./theory";
 
 type R<T> = DeepReadonly<T>;
 

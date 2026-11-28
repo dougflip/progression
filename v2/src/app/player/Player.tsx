@@ -72,6 +72,14 @@ const patchName = (p: PatchRef) => p.id;
 
 /** The section's resolved settings; section overrides are marked (•). */
 function Settings({ settings }: { settings: SectionSettings }) {
+  // Instruments show where a section overrides them.
+  const instruments = (["chords", "bass", "drums"] as const)
+    .filter((r) => settings.instruments[r].from === "section")
+    .map((r): [string, string, Setting<unknown>] => [
+      "🎛",
+      `${r} ${patchName(settings.instruments[r].value)}`,
+      settings.instruments[r],
+    ]);
   const items: [string, string, Setting<unknown>][] =
     settings.kind === "backingTrack"
       ? [
@@ -80,6 +88,7 @@ function Settings({ settings }: { settings: SectionSettings }) {
           ["🎸", settings.bass.value, settings.bass],
           ["♩", `${settings.tempo.value}`, settings.tempo],
           ["🎵", settings.voicing.value, settings.voicing],
+          ...instruments,
         ]
       : [
           ["♩", `${settings.tempo.value}`, settings.tempo],
@@ -90,13 +99,7 @@ function Settings({ settings }: { settings: SectionSettings }) {
           ],
           ["Swing", `${settings.swing.value}`, settings.swing],
           ["🎵", settings.voicing.value, settings.voicing],
-          ...(["chords", "bass", "drums"] as const)
-            .filter((r) => settings.instruments[r].from === "section")
-            .map((r): [string, string, Setting<unknown>] => [
-              "🎛",
-              `${r} ${patchName(settings.instruments[r].value)}`,
-              settings.instruments[r],
-            ]),
+          ...instruments,
         ];
   return (
     <>
