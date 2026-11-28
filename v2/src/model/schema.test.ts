@@ -97,6 +97,24 @@ describe("invalid docs are rejected with readable errors", () => {
     ],
     ["bad id characters", BT, (e) => (e.doc.sections[0].id = "a b"), "doc.sections[0].id: ids are"],
     [
+      "backing track: built-in for another role",
+      BT,
+      (e) => (e.doc.instruments = { chords: { kind: "builtin", id: "bass-electric-v1" } }),
+      'doc.instruments.chords: "bass-electric-v1" is a bass patch, not chords',
+    ],
+    [
+      "backing section: built-in for another role",
+      BT,
+      (e) => (e.doc.sections[0].instruments = { bass: { kind: "builtin", id: "piano-v1" } }),
+      'doc.sections[0].instruments.bass: "piano-v1" is a chords patch, not bass',
+    ],
+    [
+      "backing track: custom patch (no patches to name)",
+      BT,
+      (e) => (e.doc.instruments = { chords: { kind: "custom", id: "mine" } }),
+      'doc.instruments.chords.kind: Invalid input: expected "builtin"',
+    ],
+    [
       "unknown pitch kind",
       SONG,
       (e) => (e.doc.sections[0].parts.bass[0].pitch = { kind: "midi", note: 40 }),

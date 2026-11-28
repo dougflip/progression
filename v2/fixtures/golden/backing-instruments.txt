@@ -1,0 +1,112 @@
+# backing-instruments: 10 bars from the top (advance forced to auto)
+
+bar 1 · Verse [arr 0] bar 1/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 I           F         F3 F4 A4 C5        piano-v1
+  bass   0       +24      F2    bass-electric-v1
+  bass   48      +24      C3    bass-electric-v1
+  bass   96      +24      A2    bass-electric-v1
+  bass   144     +24      C3    bass-electric-v1
+  bass   168     +24      F2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 C5
+bar 2 · Verse [arr 0] bar 2/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 vi          Dm        D3 F4 A4 D5        piano-v1
+  bass   0       +24      D2    bass-electric-v1
+  bass   48      +24      A2    bass-electric-v1
+  bass   96      +24      F2    bass-electric-v1
+  bass   144     +24      A2    bass-electric-v1
+  bass   168     +24      D2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 D5
+bar 3 · Verse [arr 0] bar 3/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #2 IV          Bb        Bb2 F4 Bb4 D5      piano-v1
+  bass   0       +24      Bb1   bass-electric-v1
+  bass   48      +24      F2    bass-electric-v1
+  bass   96      +24      D2    bass-electric-v1
+  bass   144     +24      F2    bass-electric-v1
+  bass   168     +24      Bb1   bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 Bb4 D5
+bar 4 · Verse [arr 0] bar 4/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #3 V           C         C3 E4 G4 C5        piano-v1
+  bass   0       +24      C2    bass-electric-v1
+  bass   48      +24      G2    bass-electric-v1
+  bass   96      +24      E2    bass-electric-v1
+  bass   144     +24      G2    bass-electric-v1
+  bass   168     +24      C2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → E4 G4 C5
+bar 5 · Chorus [arr 1] bar 1/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 IV          Bb        Bb2 D4 F4 Bb4      epiano-fm-v1
+  bass   0       +24      Bb1   bass-electric-v1
+  bass   48      +24      F2    bass-electric-v1
+  bass   96      +24      D2    bass-electric-v1
+  bass   144     +24      F2    bass-electric-v1
+  bass   168     +24      Bb1   bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → D4 F4 Bb4
+bar 6 · Chorus [arr 1] bar 2/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 V           C         C3 C4 E4 G4        epiano-fm-v1
+  bass   0       +24      C2    bass-electric-v1
+  bass   48      +24      G2    bass-electric-v1
+  bass   96      +24      E2    bass-electric-v1
+  bass   144     +24      G2    bass-electric-v1
+  bass   168     +24      C2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → C4 E4 G4
+bar 7 · Chorus [arr 1] bar 3/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #2 iii         Am        A3 C4 E4 A4        epiano-fm-v1
+  bass   0       +24      A2    bass-electric-v1
+  bass   48      +24      E3    bass-electric-v1
+  bass   96      +24      C3    bass-electric-v1
+  bass   144     +24      E3    bass-electric-v1
+  bass   168     +24      A2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → C4 E4 A4
+bar 8 · Chorus [arr 1] bar 4/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #3 vi          Dm        D3 D4 F4 A4        epiano-fm-v1
+  bass   0       +24      D2    bass-electric-v1
+  bass   48      +24      A2    bass-electric-v1
+  bass   96      +24      F2    bass-electric-v1
+  bass   144     +24      A2    bass-electric-v1
+  bass   168     +24      D2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → D4 F4 A4
+bar 9 · Verse [arr 0] bar 1/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 I           F         F3 C4 F4 A4        piano-v1
+  bass   0       +24      F2    bass-electric-v1
+  bass   48      +24      C3    bass-electric-v1
+  bass   96      +24      A2    bass-electric-v1
+  bass   144     +24      C3    bass-electric-v1
+  bass   168     +24      F2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → C4 F4 A4
+bar 10 · Verse [arr 0] bar 2/4 · lap 0 key F · 96 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 vi          Dm        D3 D4 F4 A4        piano-v1
+  bass   0       +24      D2    bass-electric-v1
+  bass   48      +24      A2    bass-electric-v1
+  bass   96      +24      F2    bass-electric-v1
+  bass   144     +24      A2    bass-electric-v1
+  bass   168     +24      D2    bass-electric-v1
+  kick     0 96                                     kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → D4 F4 A4

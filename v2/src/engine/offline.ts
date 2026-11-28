@@ -16,7 +16,7 @@ export const SAMPLE_RATE = 44100;
 
 /**
  * Makes an offline context `seconds` long the current Tone context, runs `setup`,
- * renders, and returns channel 0. Callbacks scheduled with `Tone.getContext()
+ * renders, and returns a copy of channel 0. Callbacks scheduled with `Tone.getContext()
  * .setTimeout` run during rendering, at their audio time.
  */
 export async function renderOffline(seconds: number, setup: () => void): Promise<Float32Array> {
@@ -25,7 +25,9 @@ export async function renderOffline(seconds: number, setup: () => void): Promise
   Tone.setContext(context);
   setup();
   const buffer = await context.render(false);
-  return buffer.getChannelData(0);
+  // A copy: getChannelData is a view of the buffer's native memory, which can be
+  // freed (and read back as garbage) once the buffer is collected.
+  return buffer.getChannelData(0).slice();
 }
 
 /**

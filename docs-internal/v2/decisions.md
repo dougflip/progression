@@ -24,7 +24,7 @@ Background and goals: `version-2.md`.
 
 ## Where settings live
 
-- **Generator inputs** (`BackingTrack`, with per-section overrides): progression, bars per chord, style, drums simple/busy, bass simple/busy.
+- **Generator inputs** (`BackingTrack`, with per-section overrides): progression, bars per chord, style, drums simple/busy, bass simple/busy, and sounds (built-in patches only; custom patches are for songs). The sounds pass straight through to the generated song's `instruments` and section overrides.
   - In composer they're only the `seed` a section remembers for "Regenerate"; drums and bass are stored note by note.
 - **Rendering** (`Song.defaults`, with section overrides): tempo, meter, swing, voicing, instruments.
   - Voicing is applied by the engine at play time (voice-lead-loop depends on playback order), never stored as notes.
@@ -154,9 +154,11 @@ Background and goals: `version-2.md`.
 
 ## Agent workflow
 
-- The agent is an outside tool (e.g. Claude with a skill), not an in-app feature. No backend, no API keys.
-- The skill uses the schema docs to produce `Song` / `BackingTrack` JSON.
-- A script validates the JSON and encodes it into a URL that opens the app in that state.
+- The agent is an outside tool (Claude with the `progression-song` skill in `.claude/skills/`), not an in-app feature. No backend, no API keys.
+- The skill writes `Song` / `BackingTrack` JSON from a guide (`SKILL.md`) and the JSON Schema, generated from the Zod schema (`npm run agent -- schema`; each `$defs` name is the TypeScript name).
+- `npm run agent -- link <file>` checks the JSON and prints a link (`--local` for the dev server). Checks: schema and cross-field rules, no takes, and one pass played through the pure core. It also prints a summary (sections, chord names in the key, length) that the agent reads back to confirm it wrote what was asked.
+- Hand-written parts: `parts.md` (beside `SKILL.md`) covers counting in ticks, the kit, how bass pitches resolve and where they land, tested patterns, and what can't be written yet (no velocity, no melody, one kit). `npm run agent -- show` prints a drum grid and the bass as note names so the agent can check a part it can't hear; `expand` turns a backing track into its song so the agent can start from a style and change one part.
+- The command runs the TypeScript source through Vite's module loader (`scripts/agent.mjs`): no build step and nothing generated to commit, so it can't go stale. The skill therefore runs in this repo; a self-contained bundle (for claude.ai) would be an additive build step later.
 - The app also accepts pasted/imported JSON as a fallback for long URLs.
 
 ## Library and URL state

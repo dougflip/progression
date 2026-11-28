@@ -15,7 +15,8 @@
     "test:watch": "vitest watch",
     "typecheck": "tsc --noEmit",
     "e2e": "scripts/run-e2e.sh",
-    "e2e:update-snapshots": "scripts/run-e2e.sh --update-snapshots"
+    "e2e:update-snapshots": "scripts/run-e2e.sh --update-snapshots",
+    "agent": "node scripts/agent.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

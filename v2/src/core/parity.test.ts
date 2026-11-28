@@ -9,7 +9,8 @@ import { KeyName, type BuiltinStyleId, type Song } from "../model/schema";
 import { parseProgression, parseToken, progressionBars, type ParsedChord } from "./numerals";
 import { lapKeys, tonicMidi, DEFAULT_PRACTICE } from "./settings";
 import { STYLES } from "./styles";
-import { chordName, chordToneSemitones, stepSemitones } from "./theory";
+import { chordName } from "./spelling";
+import { chordToneSemitones, stepSemitones } from "./theory";
 import { registerRoot, voiceChord } from "./voicing";
 
 const KEYS = KeyName.options;
@@ -53,12 +54,44 @@ function parsed(token: string): ParsedChord {
 
 const rootMidi = (key: KeyName, c: ParsedChord) => tonicMidi([key], 0) + stepSemitones(c.root);
 
+/** "Cbmaj7/Eb" → root and bass pitch classes and the suffix. */
+function nameParts(name: string) {
+  const m = /^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/.exec(name)!;
+  const pc = (letter: string, acc: string) =>
+    (NOTE_PC[letter]! + (acc === "#" ? 1 : acc === "b" ? -1 : 0) + 12) % 12;
+  return {
+    letter: m[1]!,
+    root: pc(m[1]!, m[2]!),
+    suffix: m[3]!,
+    bass: m[4] === undefined ? undefined : pc(m[4], m[5] ?? ""),
+  };
+}
+
+/** The letter a scale step should be spelled with: the key's letter + (degree − 1). */
+function stepLetter(key: KeyName, c: ParsedChord) {
+  const letters = "CDEFGAB";
+  return letters[(letters.indexOf(key[0]!) + c.root.degree - 1) % 7]!;
+}
+
 describe("chord names", () => {
-  it.each(KEYS)("match v1 for every numeral and suffix in %s", (key) => {
+  it.each(KEYS)("sound like v1's for every numeral and suffix in %s", (key) => {
     for (const token of TOKENS) {
-      expect(chordName(parsed(token), key), token).toBe(
-        v1.resolvedChordName(token, 0, key, "none"),
-      );
+      const mine = nameParts(chordName(parsed(token), key));
+      const theirs = nameParts(v1.resolvedChordName(token, 0, key, "none"));
+      expect({ ...mine, letter: undefined }, token).toEqual({ ...theirs, letter: undefined });
+    }
+  });
+
+  // Differs from v1: v1 named roots from a sharp or flat table by pitch class, so
+  // ♭VII in C was A#. v2 spells by letter (spelling.ts). Where v1 used the right
+  // letter, the names are identical.
+  it.each(KEYS)("match v1 exactly wherever v1 used the right letter, in %s", (key) => {
+    for (const token of TOKENS) {
+      const c = parsed(token);
+      const theirs = v1.resolvedChordName(token, 0, key, "none");
+      if (nameParts(theirs).letter === stepLetter(key, c)) {
+        expect(chordName(c, key), token).toBe(theirs);
+      }
     }
   });
 });

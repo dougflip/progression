@@ -1,0 +1,30 @@
+{
+  "$comment": "Backing track with sounds: sampled piano and electric bass for the track; the chorus overrides chords to the FM electric piano. Drums are left out (default kit).",
+  "version": 2,
+  "doc": {
+    "version": 2,
+    "kind": "backingTrack",
+    "title": "Piano and electric bass",
+    "key": "F",
+    "tempo": 96,
+    "style": { "kind": "builtin", "id": "pop" },
+    "drums": "simple",
+    "bass": "busy",
+    "voicing": "voice-lead",
+    "instruments": {
+      "chords": { "kind": "builtin", "id": "piano-v1" },
+      "bass": { "kind": "builtin", "id": "bass-electric-v1" }
+    },
+    "sections": [
+      { "id": "verse", "name": "Verse", "progression": "I vi IV V", "barsPerChord": 1 },
+      {
+        "id": "chorus",
+        "name": "Chorus",
+        "progression": "IV V iii vi",
+        "barsPerChord": 1,
+        "instruments": { "chords": { "kind": "builtin", "id": "epiano-fm-v1" } }
+      }
+    ],
+    "arrangement": ["verse", "chorus"]
+  }
+}
