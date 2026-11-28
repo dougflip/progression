@@ -9,6 +9,7 @@ ARCHITECTURE.md describes v1. For any v2 work, first read (in order):
 1. `docs-internal/v2/decisions.md`: current decisions
 2. `docs-internal/v2/data-model.md` (+ the schema in `v2/src/model/schema.ts`, runtime types in `v2/src/model/runtime.ts`): data model and data flow
 3. `docs-internal/v2/milestones.md`: the build plan and ground rules
+4. For M8 (UI) work: `docs-internal/v2/m8-plan.md`: the chunks, their briefs and the UI consistency checklist
 
 `docs-internal/v2/mockup.html` is the UI spec (open it in a browser). Keep v2 docs concise and rewrite them to reflect current understanding rather than appending history.
 

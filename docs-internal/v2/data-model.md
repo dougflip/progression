@@ -36,7 +36,7 @@ Mixer levels and mutes bypass the loop: `setLevels` / `setMutes` change channel 
 
 **Samples.** ▶ first loads the song's sample sets (`songSampleSets`), waiting up to 1.5 s (`loadingSounds` event; pause or stop cancels). Sets load once per session into a `SampleLibrary` (status: `unloaded | loading | ready | failed`), fetched through the Cache API. Each bar also starts loading any set an edit added.
 
-**Opening in composer.** `generateSong(recipe, styles)` → new saved `LibraryItem` (`origin: "created"`). Nothing links back.
+**Opening in composer.** `generateSong(recipe, styles)` → new saved `LibraryItem` (`origin: "created"`). Nothing links back. Its takes get new ids and a copy of their audio, owned by the new item (Duplicate does the same).
 
 **Regenerate.** `regenerateSection(song, sectionId, seed, styles)` → new `Song`. Keeps the section's id, name, overrides and loops; replaces chords, drums and `parts`. The result is 4/4 (a meter override is set or dropped to match), and takes longer than the new section are shortened to fit.
 
