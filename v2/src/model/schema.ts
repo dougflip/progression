@@ -293,6 +293,7 @@ export const BuiltinPatchId = z.enum([
   "piano-v1",
   "epiano-fm-v1",
   "bass-electric-v1",
+  "crunch-v1",
 ]);
 export type BuiltinPatchId = z.infer<typeof BuiltinPatchId>;
 
@@ -304,6 +305,7 @@ export const BUILTIN_PATCH_ROLE: Record<BuiltinPatchId, "chords" | "bass" | "dru
   "piano-v1": "chords",
   "epiano-fm-v1": "chords",
   "bass-electric-v1": "bass",
+  "crunch-v1": "chords",
 };
 
 /** A built-in patch: the only kind a backing track can use (it has no `patches`). */

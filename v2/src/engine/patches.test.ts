@@ -150,6 +150,20 @@ describe("synth patches", () => {
   });
 });
 
+describe("every built-in synth patch", () => {
+  const synths = Object.entries(BUILTIN_PATCHES).filter(([, p]) => p.kind === "synth");
+  it.each(synths)("%s builds and sounds", async (_, patch) => {
+    const audio = await renderOffline(2.5, () => {
+      const make = patchFactory();
+      const out = Tone.getDestination();
+      if (patch.role === "chords")
+        chords(make("chords", { kind: "patch", role: "chords", patch }, out));
+      else bassLine(make("bass", { kind: "patch", role: "bass", patch }, out));
+    });
+    expect(rms(audio)).toBeGreaterThan(0.005);
+  });
+});
+
 describe("sampler patches", () => {
   const SET: SampleSet = {
     id: "test-sine",
