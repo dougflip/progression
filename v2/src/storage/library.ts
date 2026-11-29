@@ -1,7 +1,8 @@
 /**
  * The library's rules, as pure functions on `LibraryStore` values: first run,
- * the current item, edits (autosaved by the app), loading a starter into Scratch.
- * Chunk 2 has Scratch only; saved items and the library screen come in chunk 3.
+ * the current item, edits (autosaved by the app), Scratch (starters, Keep), and
+ * saved items (add, open, delete). Audio isn't touched here: the app copies or
+ * deletes a doc's take audio around these calls (`storage/itemAudio.ts`).
  */
 
 import { DEFAULT_PRACTICE } from "../core/settings";
@@ -11,6 +12,7 @@ import type {
   ItemId,
   LibraryItem,
   LibraryStore,
+  Origin,
   Practice,
 } from "../model/schema";
 import type { DeepReadonly } from "../model/types";
@@ -104,4 +106,84 @@ export function loadStarter(store: R<LibraryStore>, starter: Starter, now: numbe
     items: store.items.map((it) => (it.id === scratch.id ? next : it)) as LibraryStore["items"],
     currentItemId: scratch.id,
   };
+}
+
+type SavedItem = Extract<LibraryItem, { kind: "saved" }>;
+
+/** Saved items, most recently changed first. */
+export function savedItems(store: R<LibraryStore>): R<SavedItem>[] {
+  return store.items
+    .filter((it): it is R<SavedItem> => it.kind === "saved")
+    .sort((a, b) => b.updated - a.updated);
+}
+
+/** Makes `id` the open item. */
+export function openItem(store: R<LibraryStore>, id: ItemId): LibraryStore {
+  if (!store.items.some((it) => it.id === id)) throw new Error(`no item with id "${id}"`);
+  return { ...(store as LibraryStore), currentItemId: id };
+}
+
+/** What a new saved item holds. */
+export interface NewItem {
+  doc: R<Doc>;
+  practice: R<Practice>;
+  origin: Origin;
+}
+
+/** The store with a new saved item (not opened: compose with `openItem`). */
+export function addItem(
+  store: R<LibraryStore>,
+  item: NewItem,
+  id: ItemId,
+  now: number,
+): LibraryStore {
+  if (store.items.some((it) => it.id === id)) throw new Error(`item id "${id}" is taken`);
+  const saved: SavedItem = {
+    kind: "saved",
+    id,
+    doc: item.doc as Doc,
+    practice: item.practice as Practice,
+    updated: now,
+    origin: item.origin,
+  };
+  return { ...(store as LibraryStore), items: [...(store as LibraryStore).items, saved] };
+}
+
+/**
+ * Keep: Scratch's practice and `doc` (Scratch's doc, renamed, with its takes
+ * copied) become a new saved item, which opens. Scratch resets to `reset`, ready
+ * for the next jam.
+ */
+export function keepScratch(
+  store: R<LibraryStore>,
+  doc: R<BackingTrack>,
+  id: ItemId,
+  reset: Starter,
+  now: number,
+): LibraryStore {
+  const scratch = scratchItem(store);
+  const added = addItem(store, { doc, practice: scratch.practice, origin: "created" }, id, now);
+  return openItem(loadStarter(added, reset, now), id);
+}
+
+/** "Blues copy": the title for a duplicate, within the 80-character limit. */
+export function copyTitle(title: string): string {
+  const suffix = " copy";
+  return title.slice(0, 80 - suffix.length).trimEnd() + suffix;
+}
+
+/** A trimmed name, or undefined if it's empty. At most 80 characters. */
+export function cleanTitle(text: string): string | undefined {
+  const t = text.trim().slice(0, 80).trim();
+  return t || undefined;
+}
+
+/** The store without a saved item. If it was open, Scratch opens. Scratch can't be deleted. */
+export function deleteItem(store: R<LibraryStore>, id: ItemId): LibraryStore {
+  const item = store.items.find((it) => it.id === id);
+  if (!item) throw new Error(`no item with id "${id}"`);
+  if (item.kind === "scratch") throw new Error("Scratch can't be deleted");
+  const items = (store as LibraryStore).items.filter((it) => it.id !== id) as LibraryStore["items"];
+  const currentItemId = store.currentItemId === id ? scratchItem(store).id : store.currentItemId;
+  return { ...(store as LibraryStore), items, currentItemId };
 }

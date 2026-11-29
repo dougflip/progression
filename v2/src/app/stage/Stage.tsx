@@ -1,7 +1,7 @@
 /**
  * The stage (direction A's play view): what's playing, big. The title, the key,
  * the section's chord tiles, the beat, the SONG road, the KEY strip while cycling,
- * and the dock (⚙, ■, ▶/❚❚). It renders view data and engine state; every tap is
+ * and the dock (⚙, ■, ▶/❚❚, ↗). It renders view data and engine state; every tap is
  * a callback, so the app decides what it does.
  */
 
@@ -10,6 +10,7 @@ import { STYLE_LABELS } from "../../core/styles";
 import type { Transport } from "../../model/runtime";
 import type { Cycle } from "../../model/schema";
 import type { DeepReadonly } from "../../model/types";
+import type { NoticeView } from "../library/messages";
 import { chipBarIndex, roadFill, tileSpan } from "../player/derive";
 import { cx } from "../ui/controls";
 import { useKeepInView } from "../ui/useKeepInView";
@@ -35,6 +36,10 @@ export interface StageProps {
   onSettings: () => void;
   onPlay: () => void;
   onStop: () => void;
+  onShare: () => void;
+  /** A one-time message (a shared link opened, an import, a reset library). */
+  notice?: NoticeView | undefined;
+  onDismissNotice?: () => void;
 }
 
 export function Stage(props: StageProps) {
@@ -46,13 +51,19 @@ export function Stage(props: StageProps) {
   return (
     <div className="stage">
       <div className="s-top">
-        <button type="button" className="s-title" onClick={props.onTitle}>
+        <button
+          type="button"
+          className="s-title"
+          aria-label={`${view.title}: open the library`}
+          onClick={props.onTitle}
+        >
           {view.title} ▾
           <Meta settings={view.settings} />
         </button>
         <span className="sp" />
       </div>
 
+      {props.notice && <Notice notice={props.notice} onDismiss={props.onDismissNotice} />}
       {error !== undefined && (
         <p className="banner" role="alert">
           {transport.status === "paused"
@@ -109,9 +120,42 @@ export function Stage(props: StageProps) {
             {busy ? "❚❚" : "▶"}
           </button>
         </div>
-        {/* Share (↗) joins here in chunk 3. */}
-        <div className="grp r" />
+        <div className="grp r">
+          <button
+            type="button"
+            className="icon"
+            aria-label="Share"
+            title="Share a link to this"
+            onClick={props.onShare}
+          >
+            ↗
+          </button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Notice(props: { notice: NoticeView; onDismiss: (() => void) | undefined }) {
+  const { tone, text, errors } = props.notice;
+  return (
+    <div
+      className={cx("banner", tone === "info" && "info")}
+      role={tone === "error" ? "alert" : "status"}
+    >
+      <span>{text}</span>
+      {errors.length > 0 && (
+        <ul className="errs">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      {props.onDismiss && (
+        <button type="button" className="chipbtn" onClick={props.onDismiss}>
+          OK
+        </button>
+      )}
     </div>
   );
 }

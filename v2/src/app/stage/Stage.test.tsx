@@ -49,6 +49,7 @@ function props(env: ShareEnvelope, over: Partial<StageProps> = {}, arrIdx = 0): 
     onSettings: noop,
     onPlay: noop,
     onStop: noop,
+    onShare: noop,
     ...over,
   };
 }

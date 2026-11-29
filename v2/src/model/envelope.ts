@@ -16,6 +16,14 @@ export function validateEnvelope(input: unknown): ValidationResult {
   return { ok: false, errors: result.error.issues.map(formatIssue) };
 }
 
+/** A bare doc (`kind` at the top) becomes `{ version: 2, doc }`; anything else passes through. */
+export function wrapDoc(input: unknown): unknown {
+  if (typeof input === "object" && input !== null && !Array.isArray(input) && "kind" in input) {
+    return { version: 2, doc: input };
+  }
+  return input;
+}
+
 function formatIssue(issue: z.core.$ZodIssue): string {
   const path = issue.path.length ? z.core.toDotPath(issue.path) : "(root)";
   return `${path}: ${issue.message}`;

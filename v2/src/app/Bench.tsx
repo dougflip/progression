@@ -27,7 +27,7 @@ import {
   withoutTakes,
 } from "../core/looper";
 import { makeBrowserLooper } from "../engine/looper";
-import { openLoopStore, requestPersistence } from "../storage/loopStore";
+import { BENCH_DB_NAME, openLoopStore, requestPersistence } from "../storage/loopStore";
 import {
   loadLooperPrefs,
   loadSavedEntries,
@@ -100,7 +100,7 @@ const STARTING_ENTRIES: Entry[] = [
   ...FIXTURES.map((f) => SAVED.find((e) => e.name === f.name) ?? f),
 ];
 playingEntry = STARTING_ENTRIES.find((e) => e.name === FIXTURES[0]!.name) ?? STARTING_ENTRIES[0]!;
-const loopStore = openLoopStore();
+const loopStore = openLoopStore(globalThis.indexedDB, BENCH_DB_NAME);
 void loopStore.sweep(savedTakeIds(SAVED)).then((r) => {
   if (r.ok && r.value.length) console.info(`looper: removed ${r.value.length} unreferenced takes`);
   if (!r.ok) console.warn("looper: couldn't sweep the loop store", r.error);

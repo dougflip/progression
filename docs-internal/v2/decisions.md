@@ -42,9 +42,10 @@ Background and goals: `version-2.md`.
 Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep the earlier decisions until their chunk confirms the change (`m8-plan.md` → "Where direction A differs").
 
 - **The stage is home** in both modes, stopped or playing: what's playing, big. No automatic view switching; playback continues across screens.
-  - Top: the title ▾ (opens the starter list; the library in chunk 3) with "♩ tempo · style" (songs: meter) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
+  - Top: the title ▾ (opens the library) with "♩ tempo · style" (songs: meter) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
   - The key ("Key of C", tap to change `doc.key`; while cycling it shows the lap's key, and the KEY strip says the rest), the section's chord tiles, beat dots, the SONG road, the KEY strip while cycling.
-  - The dock: ⚙, ■, ▶/❚❚ (and ↗ Share in chunk 3). It replaces the action bar on the stage.
+  - The dock: ⚙, ■, ▶/❚❚, ↗ Share. It replaces the action bar on the stage.
+  - One-time notices (a shared link or import opened, a link that couldn't be read, a library that had to be reset) show as a banner under the title, dismissed with OK.
 - **⚙ drawer** (one sheet, tabs) holds everything you adjust while playing: **Practice** (cycle, custom keys, "When a section ends: Go on / Repeat it"), **Mix** (mute and level per channel, named by the sound playing), **App** (theme, keep-awake, sound credits; loop offset and "silence while recording" join with Loops). The Loops tab comes in chunk 5. It replaces the separate Mix and Settings sheets.
 - Sheets slide up from the bottom with Close at the top right (a side panel on wide screens). Escape or the backdrop also closes them.
 - Still to come (earlier decisions stand until then): the studio for editing (chunk 4), "Open in composer" and "New song" opening the new item in the studio.
@@ -62,7 +63,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 
 ## Practice
 
-- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key.
+- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key; fourths spell lap keys with flats, fifths with sharps (v1), so Eb in fifths shows as D#.
 - `custom` plays its keys as given (absolute keys). The song key is ignored while cycling, so v1's "key must equal `customCycleKeys[0]`" invariant goes away.
 - A cycle lap ends when the arrangement completes (in manual advance, or looping one section: when the section ends); the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
 - `advance: manual` repeats the current arrangement position until a jump is queued. The UI calls it "When a section ends: Go on (auto) / Repeat it (manual)". A section jump lands when the current pass of the section ends; a chord jump at the next bar.
@@ -150,8 +151,8 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 - Recording (v1's flow): arming loops the section; the recording runs one pass from its bar 1 (it starts at arming, so bar 1 is always inside it). Optional "silence while recording" for no headphones. Pause or stop cancels.
 - The loop offset (mic and output latency) is one device setting, adjusted by ear (v1 found ~50 ms on a laptop, ~350 ms on a phone). Takes keep their untrimmed recording, so a new offset re-trims every take without re-recording.
 - **UI: one Loops sheet** (🎙), the same in both modes: record, the takes, loop offset and "silence while recording" for the section shown in the player. Opened from the play view, and from the composer's section editor. Backing tracks have no other looper UI.
-- Copying an item ("Open in composer", Duplicate) copies its take audio under new take ids, so each item owns its audio and deleting one never silences the other.
-- **Storage**: IndexedDB `progression-v2`, store `loopAudio` (key = take id, indexed by owning item). Versioned upgrades, append only; recorded audio is never wiped. The audio is saved before the take is added to the doc, so a doc never names audio that failed to save. Deleting a take removes it from the doc, then its audio; deleting an item deletes its audio; a sweep at startup removes audio no saved doc references. The app asks for persistent storage.
+- Copying an item ("Open in composer", Duplicate, Keep) copies its take audio under new take ids, so each item owns its audio and deleting one never silences the other. A take with no audio on this device stays missing in the copy; any other failure cancels the copy (partial audio removed) and says why.
+- **Storage**: IndexedDB `progression-v2`, store `loopAudio` (key = take id, indexed by owning item); the bench uses its own `progression-v2-bench`, so neither's sweep sees the other's takes. Versioned upgrades, append only; recorded audio is never wiped. The audio is saved before the take is added to the doc, so a doc never names audio that failed to save. Deleting a take removes it from the doc, then its audio; deleting an item deletes its audio; a sweep at startup removes audio no saved doc references (copies wait for it). The app asks for persistent storage (from chunk 5, when it records).
 - **Errors never stop playback.** A take with no audio on this device (`missing`) or that failed to load (`failed`) is silent and reported once per play session; the UI marks it and offers delete. Recording failures (mic denied or missing, unsupported, empty recording, save failed incl. a full disk) are typed; the looper returns to idle and nothing is added.
 - Audio never goes in the song data or the URL. Shared links drop takes (`withoutTakes`).
 - Deferred (additive later): per-take cleanup effects (v1's high-pass, compressor, limiter), take offset within the section, time-stretch for tempo changes.
@@ -180,16 +181,20 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 
 - Working state lives in a local library of items (survives refresh). Per device; no sync. Moving work between devices = share link (or project file later).
 - An item = one doc (`BackingTrack` or `Song`, which carries its `title`) + its own `Practice`. A song item owns its loop takes.
-- The item's kind decides the mode; there are no mode tabs. The library (📚, or tap the title on the play view) is how you switch.
+- The item's kind decides the mode; there are no mode tabs. The library (tap the title on the stage) is how you switch: Scratch with Keep, Yours (newest first; badges for kind, shared/imported, cycle), + New song, Starters, Import.
+- Opening something else (an item, a starter, a new song, a link, an import) stops playback; it starts from its top. Keep while Scratch plays carries on (same music, new name).
 - Everything autosaves. Rename an item from its ✎ Edit screen (the doc's `title` is the item name); there's no separate rename in the library.
-- **Scratch**: one reusable backing-track item for quick jams. "Keep" names it into a new item and resets Scratch.
+- **Scratch**: one reusable backing-track item for quick jams. "Keep" (name prefilled with Scratch's title) saves it as a new item (`origin: "created"`), opens it, and resets Scratch to the first starter.
+- **Duplicate** adds "‹title› copy" (not opened). **Delete** confirms inline, naming the recordings; deleting the open item opens Scratch. Scratch can't be deleted.
+- **+ New song**: one empty 4-bar section in C, ♩ 120 (`core/blank.ts`). Opens on the stage until the studio exists.
 - **Starters** (v1's built-in presets) load a copy into Scratch, with an inline confirm if Scratch has edits. First run opens Scratch pre-filled, so the app is never empty.
 - "Open in composer" and "New song" create new song items; the source recipe is untouched.
-- The URL is for sharing only: generated on Share, read on open. It doesn't mirror state while you edit.
+- The URL is for sharing only: generated on Share, read on open. It doesn't mirror state while you edit. The `?s=` param is removed from the address at startup, before it's read, so a refresh never adds the item twice (opening the same link twice adds two items).
 - Opening a link adds a new library item (marked "shared with you"); it never overwrites what you were working on.
-- Pasted agent JSON (a doc or an envelope) takes the same path: validate against the schema, add, open.
+- Pasted agent JSON (a doc or an envelope) takes the same path: validate against the schema, add, open (`origin: "imported"`). Takes in a link or import are dropped, with a note. Problems are typed (`storage/share.ts`) and shown with the schema's errors; nothing is lost.
 - A link carries a versioned envelope: `{ version, doc, practice? }`.
   - `practice` is optional; the Share sheet shows a summary and a toggle (on by default when it differs from defaults).
+  - The Share sheet shows the link and its length; over 2,000 characters it warns and offers Copy JSON (for Import). Copy link, plus Share… where the Web Share API exists.
   - New blocks (e.g. `mix`) can be added to the envelope later without touching the song format.
 - Encoding: one param, JSON → deflate (`CompressionStream`) → base64url.
 - Never shared: loop audio, cached samples, volume levels, playback position, app preferences.

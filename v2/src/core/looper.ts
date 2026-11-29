@@ -176,6 +176,29 @@ export function withoutTakes(env: R<ShareEnvelope>): ShareEnvelope {
   return next;
 }
 
+/** A take copied to a new id: its audio must be copied from `from` to `to`. */
+export interface TakeCopy {
+  from: TakeId;
+  to: TakeId;
+}
+
+/**
+ * The doc with every take under a new id (Duplicate, Keep, Open in composer), so
+ * the copy owns its own audio. `copies` says which audio to copy where.
+ */
+export function copyTakes(doc: R<Doc>, newId: () => TakeId): { doc: Doc; copies: TakeCopy[] } {
+  const next = structuredClone(doc) as Doc;
+  const copies: TakeCopy[] = [];
+  for (const section of next.sections as (Section | BackingSection)[]) {
+    for (const take of section.loops ?? []) {
+      const to = newId();
+      copies.push({ from: take.id, to });
+      take.id = to;
+    }
+  }
+  return { doc: next, copies };
+}
+
 /** "Take 3": the next unused default name in the section. */
 export function nextTakeName(takes: R<LoopTake[]>): string {
   const used = new Set(takes.map((t) => t.name));

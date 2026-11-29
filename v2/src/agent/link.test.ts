@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decodeEnvelope, validateEnvelope } from "../model/envelope";
+import { decodeEnvelope, validateEnvelope, wrapDoc } from "../model/envelope";
 import type { ShareEnvelope } from "../model/schema";
-import { APP_URLS, checkJson, formatSummary, makeLink, problemText, wrapDoc } from "./link";
+import { APP_URLS, checkJson, formatSummary, makeLink, problemText } from "./link";
 
 const fixtures = import.meta.glob<ShareEnvelope>(["../../fixtures/*.json", "!**/frozen.json"], {
   import: "default",
