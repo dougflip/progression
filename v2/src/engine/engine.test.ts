@@ -662,6 +662,30 @@ describe("patches", () => {
     expect(engine.getTransport().status).toBe("stopped");
     engine.dispose();
   });
+
+  it("pause while waiting for samples cancels the start and announces the transport", async () => {
+    const samples = makeSampleLibrary({
+      baseUrl: "",
+      loadBuffer: async () => ({}) as AudioBuffer,
+      sets: { k: { ...SET_FOR_CANCEL } },
+    });
+    const s = structuredClone(song(120)) as Song;
+    s.patches = {
+      [patchId("keys")]: { kind: "sampler", role: "chords", set: "k" as SampleSetId, volume: 0 },
+    };
+    s.instruments = { ...s.instruments, chords: { kind: "custom", id: patchId("keys") } };
+    useIdleOfflineContext(3);
+    const engine = makeEngine({ samples, patches: recorder([]), atAudibleTime: (fn) => fn() });
+    const events: EngineEvent["type"][] = [];
+    engine.subscribe((e) => void events.push(e.type));
+    engine.setSource(() => ({ song: s, practice: DEFAULT_PRACTICE }));
+    const played = engine.play();
+    engine.pause();
+    await played;
+    expect(events).toEqual(["loadingSounds", "transport"]);
+    expect(engine.getTransport().status).toBe("stopped");
+    engine.dispose();
+  });
 });
 
 describe("loops", () => {

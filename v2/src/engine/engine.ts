@@ -541,7 +541,11 @@ export function makeEngine(options: EngineOptions = {}): ToneEngine {
     },
 
     pause() {
+      const waiting = startup.kind === "waitingForSounds";
       startup = { kind: "idle" };
+      // Cancelling a wait for sounds leaves the transport as it was; say so, so the UI
+      // drops its "Loading sounds…".
+      if (waiting && transport.status !== "playing") return setTransport(transport);
       if (transport.status !== "playing") return;
       const a = audible();
       stopSound();

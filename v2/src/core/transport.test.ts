@@ -65,15 +65,26 @@ describe("nextPosition", () => {
     ["no cycle: lap stays 0", pos(2, 1), { cycle: { kind: "none" } }, pos(0, 0, 0)],
     // Looping one section: each pass is a lap.
     ["section loop: end → bar 0, next lap", pos(1, 0, 2), { scope: LOOP_B }, pos(1, 0, 3)],
-    // Manual advance: the section repeats and the key holds.
+    // Manual advance: the section repeats, each repeat in the cycle's next key.
     ["manual: within the section", pos(0, 0), { advance: "manual" }, pos(0, 1)],
-    ["manual: end repeats, same lap", pos(0, 1, 5), { advance: "manual" }, pos(0, 0, 5)],
-    ["manual: end of the last entry repeats too", pos(2, 1), { advance: "manual" }, pos(2, 0)],
+    ["manual: end repeats, next lap", pos(0, 1, 5), { advance: "manual" }, pos(0, 0, 6)],
     [
-      "manual section loop: key holds",
+      "manual: end of the last entry repeats too",
+      pos(2, 1, 0),
+      { advance: "manual" },
+      pos(2, 0, 1),
+    ],
+    [
+      "manual, no cycle: lap stays 0",
+      pos(0, 1),
+      { advance: "manual", cycle: { kind: "none" } },
+      pos(0, 0, 0),
+    ],
+    [
+      "manual section loop: next lap",
       pos(1, 0, 2),
       { advance: "manual", scope: LOOP_B },
-      pos(1, 0, 2),
+      pos(1, 0, 3),
     ],
     // Jumps land at the next bar.
     [
@@ -101,10 +112,10 @@ describe("nextPosition", () => {
       pos(0, 1),
     ],
     [
-      "jump in manual advance",
+      "jump in manual advance: lands, in the next lap",
       pos(0, 1),
       { advance: "manual", jump: { kind: "section", arrIdx: 1 } },
-      pos(1, 0),
+      pos(1, 0, 1),
     ],
     [
       "jump at the end of a lap: the lap still ends",

@@ -1,0 +1,155 @@
+/**
+ * The stage rendered to HTML (no DOM needed): for every fixture it renders the view's
+ * data, and it marks the sounding tile, cued tiles, the road and the KEY strip.
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_PRACTICE } from "../../core/settings";
+import { STYLES } from "../../core/styles";
+import { playerView } from "../../core/view";
+import { validateEnvelope } from "../../model/envelope";
+import type { Transport } from "../../model/runtime";
+import type { ShareEnvelope } from "../../model/schema";
+import { STARTERS } from "../starters";
+import { Stage, type StageProps } from "./Stage";
+
+const files = import.meta.glob<unknown>("../../../fixtures/*.json", {
+  import: "default",
+  eager: true,
+});
+const fixtures = Object.entries(files)
+  .filter(([p]) => !p.endsWith("/frozen.json"))
+  .map(([p, raw]) => {
+    const r = validateEnvelope(raw);
+    if (!r.ok) throw new Error(p);
+    return { name: p.split("/").pop()!, env: r.value as ShareEnvelope };
+  });
+
+const ARR = { kind: "arrangement" } as const;
+const noop = () => {};
+const STOPPED: Transport = { status: "stopped", scope: ARR };
+
+function props(env: ShareEnvelope, over: Partial<StageProps> = {}, arrIdx = 0): StageProps {
+  const practice = env.practice ?? DEFAULT_PRACTICE;
+  const view = playerView(env.doc, practice, { arrIdx, lap: 0, bar: 0 }, ARR, STYLES);
+  return {
+    view,
+    transport: STOPPED,
+    cycle: practice.cycle,
+    beat: undefined,
+    activeChord: undefined,
+    loading: false,
+    error: undefined,
+    cued: new Set(),
+    onTitle: noop,
+    onKey: noop,
+    onChip: noop,
+    onSection: noop,
+    onKeyLap: noop,
+    onSettings: noop,
+    onPlay: noop,
+    onStop: noop,
+    ...over,
+  };
+}
+const html = (p: StageProps) => renderToStaticMarkup(<Stage {...p} />);
+const count = (s: string, re: RegExp) => s.match(new RegExp(re, "g"))?.length ?? 0;
+
+describe("Stage", () => {
+  it.each(fixtures)(
+    "renders $name: title, key, every chip, a road entry per arrangement entry",
+    ({ env }) => {
+      const p = props(env);
+      const out = html(p);
+      expect(out).toContain(p.view.title);
+      expect(out).toContain(`>${p.view.key}<`);
+      for (const chip of p.view.chips)
+        expect(out).toContain(`aria-label="${chip.numeral}, ${chip.name}"`);
+      // The SONG road only shows when there's more than one entry to choose from.
+      const entries = p.view.arrangement.length;
+      expect(count(out, /title="Play this section next"/)).toBe(entries > 1 ? entries : 0);
+    },
+  );
+
+  const otherside = {
+    version: 2,
+    doc: STARTERS.find((s) => s.id === "otherside")!.doc,
+  } as ShareEnvelope;
+  const blues = { version: 2, doc: STARTERS[0]!.doc } as ShareEnvelope;
+
+  it("stopped: ▶, stop disabled, no tile lit, tap the key to change it", () => {
+    const out = html(props(blues));
+    expect(out).toContain('aria-label="Play"');
+    expect(out).toMatch(/aria-label="Stop"[^>]*disabled/);
+    expect(out).not.toContain("tile cur");
+    expect(out).toContain('aria-label="Change key"');
+    expect(out).toContain("<span>♩ 120</span> · <span>Rock</span>");
+  });
+
+  it("playing: ❚❚, the sounding tile lit and earlier ones dimmed, the beat dot on", () => {
+    const transport: Transport = {
+      status: "playing",
+      scope: ARR,
+      at: { arrIdx: 0, lap: 0, bar: 0 },
+    };
+    const out = html(props(otherside, { transport, activeChord: 2, beat: 1 }));
+    expect(out).toContain('aria-label="Pause"');
+    expect(count(out, /class="tile past"/)).toBe(2);
+    expect(count(out, /class="tile cur"/)).toBe(1);
+    expect(out).toMatch(/<i class="on"><\/i>/);
+  });
+
+  it("road: sized by bars, coloured by section, the current entry outlined, a queued one dashed", () => {
+    const transport: Transport = {
+      status: "playing",
+      scope: ARR,
+      at: { arrIdx: 0, lap: 0, bar: 0 },
+      jump: { kind: "section", arrIdx: 2 },
+    };
+    const p = props(otherside, { transport });
+    const out = html(p);
+    expect(out).toContain(`flex-grow:${p.view.arrangement[0]!.bars}`);
+    expect(out).toContain("var(--sec-1)");
+    expect(count(out, /class="cur"/)).toBe(1);
+    expect(count(out, /class="q"/)).toBe(1);
+  });
+
+  it("paused: the status says where ▶ resumes and the cued tile is dashed", () => {
+    const transport: Transport = {
+      status: "paused",
+      scope: ARR,
+      at: { arrIdx: 0, lap: 0, bar: 0 },
+    };
+    const out = html(props(blues, { transport, cued: new Set([0]) }));
+    expect(out).toContain("Paused · ▶ resumes at the dashed chord");
+    expect(out).toContain("tile jump");
+  });
+
+  it("loading sounds: says so, and ❚❚ cancels", () => {
+    const out = html(props(blues, { loading: true }));
+    expect(out).toContain("Loading sounds…");
+    expect(out).toContain('aria-label="Pause"');
+    expect(out).not.toMatch(/aria-label="Stop"[^>]*disabled/);
+  });
+
+  it("a playback error shows as an alert banner", () => {
+    const transport: Transport = {
+      status: "paused",
+      scope: ARR,
+      at: { arrIdx: 0, lap: 0, bar: 0 },
+    };
+    const out = html(props(blues, { transport, error: "boom" }));
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Playback paused: boom. ▶ carries on from here.");
+  });
+
+  it("cycling: the lap's key with the cycle, a KEY strip, ⚙ lit, no key picker", () => {
+    const cycle4 = STARTERS.find((s) => s.id === "cycle-4ths")!;
+    const env = { version: 2, doc: cycle4.doc, practice: cycle4.practice } as ShareEnvelope;
+    const out = html(props(env));
+    expect(out).not.toContain("cycling");
+    expect(out).not.toContain('aria-label="Change key"');
+    expect(count(out, /title="(Play|Repeat) this key next"/)).toBe(12);
+    expect(out).toContain("icon lit");
+  });
+});

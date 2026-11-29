@@ -5,7 +5,7 @@ import { STYLES } from "../../core/styles";
 import { playerView } from "../../core/view";
 import type { Transport } from "../../model/runtime";
 import { BackingTrack } from "../../model/schema";
-import { cuedChips, positionText, shownPosition, TOP } from "./derive";
+import { cuedChips, positionText, roadFill, shownPosition, tileSpan, TOP } from "./derive";
 
 const doc = BackingTrack.parse(otherside.doc);
 const ARR = { kind: "arrangement" } as const;
@@ -61,5 +61,33 @@ describe("positionText", () => {
     [{ status: "stopped", scope: ARR }, "Stopped"],
   ])("%j", (t, text) => {
     expect(positionText(t, chorus(3))).toBe(text);
+  });
+});
+
+describe("roadFill", () => {
+  const at = (bar: number) => ({ arrIdx: 2, lap: 0, bar });
+  it("fills earlier entries, the current one by bar and beat, nothing after", () => {
+    const v = chorus(3); // 9 bars, 4/4
+    const playing: Transport = { status: "playing", scope: ARR, at: at(3) };
+    const fill = roadFill(playing, v, 1);
+    expect(fill.slice(0, 2)).toEqual([1, 1]);
+    expect(fill[2]).toBeCloseTo((3 + 2 / 4) / 9);
+    expect(fill.slice(3).every((f) => f === 0)).toBe(true);
+  });
+  it("paused fills to the bar; stopped without a cue fills nothing", () => {
+    const v = chorus(3);
+    expect(roadFill({ status: "paused", scope: ARR, at: at(3) }, v, 2)[2]).toBeCloseTo(3 / 9);
+    expect(roadFill({ status: "stopped", scope: ARR }, v, undefined).every((f) => f === 0)).toBe(
+      true,
+    );
+  });
+});
+
+describe("tileSpan", () => {
+  it("spans one column per bar, 1 to 4", () => {
+    const v = chorus(0);
+    expect(v.chips.map((c) => tileSpan(c, v.barLength))).toEqual([1, 1, 1, 1, 1, 1, 1, 2]);
+    expect(tileSpan({ ...v.chips[0]!, duration: v.barLength * 8 }, v.barLength)).toBe(4);
+    expect(tileSpan({ ...v.chips[0]!, duration: v.barLength / 2 }, v.barLength)).toBe(1);
   });
 });

@@ -14,11 +14,9 @@ The user checks back with a coordinator session between chunks to keep the piece
 
 The chunk that builds each area confirms these with the user, then rewrites `decisions.md` to match:
 
-- **"While you play" controls** (Practice, Mix, Loops, App) live in one ⚙ drawer with tabs, not in separate sheets. The App tab is the Settings sheet decided earlier, and the Loops tab is the Loops sheet. (Chunk 2; Loops in chunk 5.)
-- **No action bar on every screen.** The stage has a dock (⚙, ■ ▶, Share); the studio has a mini player (■ ▶, what's playing, Done). (Chunks 2 and 4.)
+- **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
+- **No action bar on every screen.** The stage's dock is built (chunk 2); the studio's mini player (■ ▶, what's playing, Done) comes in chunk 4.
 - **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. This replaces "pills live only on the play view". (Chunks 2 and 4.)
-- **Section colours:** each section has a colour, used wherever it appears. They're derived from the section's order in the doc (a view function), not stored. (Chunk 2.)
-- **Advance wording:** "When a section ends: Go on / Repeat it". (Chunk 2.)
 - **Grooves split into a drum part and a bass part**, each picked from presets. That may be a model change for backing tracks (today one `style` drives both, plus a simple/busy variant each). (Chunk 4.)
 - **Chord entry by numeral keypad**, which shows each chord's name in the current key. (Chunk 4.)
 
@@ -73,7 +71,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | #   | Chunk                                          | Status      |
 | --- | ---------------------------------------------- | ----------- |
 | 1   | Mockup sync                                    | done        |
-| 2   | Skeleton + the stage                           | not started |
+| 2   | Skeleton + the stage                           | done        |
 | 3   | Library, links, import, Share                  | not started |
 | 4   | Studio: backing-track editing                  | not started |
 | 5   | Loops                                          | not started |
@@ -84,7 +82,18 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 
 The mockup's data layer was ported from the real code, and its starters are the fixtures. Every Data-sheet object validates against the schema. The mockup is now frozen (see References).
 
-### 2. Skeleton + the stage
+### 2. Skeleton + the stage (done)
+
+**Result.** `/progression/v2/` is the app; the bench moved to `/progression/v2/bench.html` (`app/benchMain.tsx`), and `?s=` links are forwarded to it until chunk 3. Built:
+
+- Tuned with the user: key and tiles at a fixed place near the top; the SONG road hidden for one entry and scrolling (current entry kept in view) when long; no cycle text by the key; "Repeat it" + a cycle plays each repeat in the next key (`core/transport.ts`). Tempo stays off the stage (it's seldom changed while playing; the studio has it).
+- Storage: `storage/library.ts` (pure: first run, `editCurrent`, `loadStarter`, `starterNeedsConfirm`) and `storage/local.ts` (validated localStorage for library, `Mix`, `AppPrefs`; an unreadable library is backed up, never wiped). Starters are the `starter-*` fixtures (`app/starters.ts`); first run puts the 12-bar blues in Scratch.
+- `app/appEngine.ts` (one engine, pulls the open item; a backing track's song is generated once per doc value), `app/App.tsx` (state, autosave, sheets), `app/stage/Stage.tsx`, `SettingsDrawer.tsx`, `Pickers.tsx` (key sheet, starter list with inline confirm), `ui/controls.tsx` (Sheet, Seg, Switch, `cx`), `useWakeLock.ts`, `app.css` (tokens, dark and light).
+- View data: `playerView` arrangement entries carry `bars` and `color` (`sectionColor`); `derive.ts` adds `roadFill` and `tileSpan`; `core/practice.ts` adds `toggleKey`; `core/sounds.ts` is the label map.
+- Engine: pausing while waiting for sounds now emits a `transport` event, so "Loading sounds…" clears.
+- `silenceWhileRecording` is left for chunk 5. The bench keeps its own state and looper prefs.
+
+The brief as written:
 
 The first real app at `/progression/v2/`. Everything later chunks build on, plus the stage, tuned until it feels right.
 
@@ -112,7 +121,7 @@ The first real app at `/progression/v2/`. Everything later chunks build on, plus
 
 ### 3. Library, links, import, Share
 
-Brief written after chunk 2. Known scope (see `decisions.md` → Library and URL state):
+Brief written after chunk 2. Start from `storage/library.ts` (pure store rules) and `stage/Pickers.tsx` (the starter list the library replaces). Remove the `?s=` forward to the bench in `app/main.tsx`. ↗ goes in the dock's empty right slot (`Stage.tsx`). Known scope (see `decisions.md` → Library and URL state):
 
 - The library from the title ▾: Scratch, Keep, starters (confirm if Scratch is edited), your items (badges, Duplicate with loop-audio copy, Delete naming the recordings), + New song.
 - `?s=` links: added and opened, the param removed from the address bar, invalid links shown readably. Pasted JSON import.
@@ -144,3 +153,8 @@ Add questions found during a chunk here, with the chunk number.
 - (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
 - (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Direction A's groove presets may replace it. (chunks 4 and 6)
 - (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
+- (2) A section jump and a chord jump share one slot (`Transport.jump`): tapping a chord after queuing a section replaces the section jump. Keep, or let both stand?
+- (2) An unreadable saved library is backed up and logged, and the app starts fresh. Should the user be told? (chunk 3)
+- (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
+- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles?
+- (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).

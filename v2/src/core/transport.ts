@@ -2,8 +2,8 @@
  * Transport rules: where playback goes after each bar. Pure.
  *
  * - A lap ends when the arrangement completes (auto advance), or at the end of the
- *   section when looping one section. In manual advance the section repeats and the
- *   lap ends only when a key jump is queued.
+ *   section when looping one section or in manual advance (the section repeats, and
+ *   while cycling each repeat is in the next key).
  * - At the end of a lap the key moves to the next lap, or to a queued key jump.
  * - A queued section jump waits for the current section to finish, then lands on
  *   the target's first bar (like cueing "chorus next" mid-verse).
@@ -31,12 +31,9 @@ export function nextPosition(source: EngineSource, transport: Playing): Playing 
   let lapEnded = false;
   if (!endOfSection) {
     next = { ...at, bar: at.bar + 1 };
-  } else if (scope.kind === "section") {
+  } else if (scope.kind === "section" || manual) {
     next = { ...at, bar: 0 };
-    lapEnded = !manual || keyJump !== undefined;
-  } else if (manual) {
-    next = { ...at, bar: 0 };
-    lapEnded = keyJump !== undefined;
+    lapEnded = true;
   } else {
     const last = at.arrIdx + 1 >= song.arrangement.length;
     next = { ...at, arrIdx: last ? 0 : at.arrIdx + 1, bar: 0 };

@@ -1,0 +1,273 @@
+/**
+ * The stage (direction A's play view): what's playing, big. The title, the key,
+ * the section's chord tiles, the beat, the SONG road, the KEY strip while cycling,
+ * and the dock (⚙, ■, ▶/❚❚). It renders view data and engine state; every tap is
+ * a callback, so the app decides what it does.
+ */
+
+import type { ChipView, PlayerView, SectionSettings } from "../../core/view";
+import { STYLE_LABELS } from "../../core/styles";
+import type { Transport } from "../../model/runtime";
+import type { Cycle } from "../../model/schema";
+import type { DeepReadonly } from "../../model/types";
+import { chipBarIndex, roadFill, tileSpan } from "../player/derive";
+import { cx } from "../ui/controls";
+import { useKeepInView } from "../ui/useKeepInView";
+
+export interface StageProps {
+  view: PlayerView;
+  transport: Transport;
+  cycle: DeepReadonly<Cycle>;
+  /** Engine state: the sounding beat and chord while playing. */
+  beat: number | undefined;
+  activeChord: number | undefined;
+  /** ▶ is waiting for sounds to load. */
+  loading: boolean;
+  /** The last playback error, if any. */
+  error: string | undefined;
+  /** Chips outlined as "going here instead" (a queued chord jump, or where ▶ resumes). */
+  cued: ReadonlySet<number>;
+  onTitle: () => void;
+  onKey: () => void;
+  onChip: (chip: ChipView) => void;
+  onSection: (arrIdx: number) => void;
+  onKeyLap: (lap: number) => void;
+  onSettings: () => void;
+  onPlay: () => void;
+  onStop: () => void;
+}
+
+export function Stage(props: StageProps) {
+  const { view, transport, loading, error } = props;
+  const playing = transport.status === "playing";
+  const busy = playing || loading;
+  const canStop = transport.status !== "stopped" || transport.cue !== undefined || loading;
+  const status = statusText(transport, loading);
+  return (
+    <div className="stage">
+      <div className="s-top">
+        <button type="button" className="s-title" onClick={props.onTitle}>
+          {view.title} ▾
+          <Meta settings={view.settings} />
+        </button>
+        <span className="sp" />
+      </div>
+
+      {error !== undefined && (
+        <p className="banner" role="alert">
+          {transport.status === "paused"
+            ? `Playback paused: ${error}. ▶ carries on from here.`
+            : `Couldn't play: ${error}`}
+        </p>
+      )}
+
+      <div className="s-main">
+        <p className="status" role="status">
+          {status && <span className="status-chip">{status}</span>}
+        </p>
+        <KeyRow {...props} />
+        <Tiles {...props} />
+        <div className="s-beats" aria-hidden>
+          {Array.from({ length: view.meter.beatsPerBar }, (_, i) => (
+            <i key={i} className={cx(playing && i === props.beat && "on")} />
+          ))}
+        </div>
+      </div>
+
+      <Road {...props} />
+      <KeyStrip {...props} />
+
+      <div className="s-dock">
+        <div className="grp">
+          <button
+            type="button"
+            className={cx("icon", props.cycle.kind !== "none" && "lit")}
+            aria-label="Settings"
+            title="Settings: practice, mix, app"
+            onClick={props.onSettings}
+          >
+            ⚙
+          </button>
+        </div>
+        <div className="transport">
+          <button
+            type="button"
+            className="stopbtn"
+            aria-label="Stop"
+            title="Stop: back to the top"
+            disabled={!canStop}
+            onClick={props.onStop}
+          >
+            ■
+          </button>
+          <button
+            type="button"
+            className="playbtn"
+            aria-label={busy ? "Pause" : "Play"}
+            onClick={props.onPlay}
+          >
+            {busy ? "❚❚" : "▶"}
+          </button>
+        </div>
+        {/* Share (↗) joins here in chunk 3. */}
+        <div className="grp r" />
+      </div>
+    </div>
+  );
+}
+
+function statusText(transport: Transport, loading: boolean): string | undefined {
+  if (loading) return "Loading sounds…";
+  switch (transport.status) {
+    case "playing":
+      return undefined;
+    case "paused":
+      return "Paused · ▶ resumes at the dashed chord";
+    case "stopped":
+      return transport.cue ? "▶ starts at the dashed chord" : undefined;
+  }
+}
+
+/** ♩ tempo · style (backing) or meter (song), for the section on stage. Overrides are marked. */
+function Meta({ settings }: { settings: SectionSettings }) {
+  const tempo = settings.tempo;
+  const second =
+    settings.kind === "backingTrack"
+      ? { text: STYLE_LABELS[settings.style.value.id], from: settings.style.from }
+      : {
+          text: `${settings.meter.value.beatsPerBar}/${settings.meter.value.beatUnit}`,
+          from: settings.meter.from,
+        };
+  const mark = (from: "song" | "section") => cx(from === "section" && "ovr");
+  return (
+    <span className="s-meta">
+      <span className={mark(tempo.from)}>♩ {tempo.value}</span> ·{" "}
+      <span className={mark(second.from)}>{second.text}</span>
+    </span>
+  );
+}
+
+/** Tap the key to change it. While cycling it shows the lap's key (the KEY strip says the rest). */
+function KeyRow({ view, cycle, onKey }: StageProps) {
+  return (
+    <div className="keyrow">
+      Key of{" "}
+      {cycle.kind === "none" ? (
+        <button type="button" className="keyval tap" aria-label="Change key" onClick={onKey}>
+          {view.key}
+        </button>
+      ) : (
+        <span className="keyval">{view.key}</span>
+      )}
+    </div>
+  );
+}
+
+function Tiles({ view, transport, activeChord, cued, onChip }: StageProps) {
+  const playing = transport.status === "playing";
+  if (view.chips.length === 0) return <p className="muted center">No chords in this section.</p>;
+  return (
+    <div className="prog">
+      {view.chips.map((chip) => {
+        const active = playing && chip.chordIndex === activeChord;
+        const past = playing && activeChord !== undefined && chip.chordIndex < activeChord;
+        const span = tileSpan(chip, view.barLength);
+        const barIdx = chipBarIndex(chip, view.section.bar);
+        return (
+          <button
+            key={chip.chordIndex}
+            type="button"
+            className={cx(
+              "tile",
+              active && "cur",
+              past && "past",
+              cued.has(chip.chordIndex) && "jump",
+            )}
+            style={{ gridColumn: `span ${span}`, ["--len" as string]: chip.name.length }}
+            aria-label={`${chip.numeral}, ${chip.name}`}
+            aria-current={active || undefined}
+            title="Jump here at the next bar"
+            onClick={() => onChip(chip)}
+          >
+            <span className="n">{chip.numeral}</span>
+            <span className="c">{chip.name}</span>
+            {chip.bars.length > 1 && (
+              <span className="bars">
+                {chip.bars.map((b, i) => (
+                  <i key={b} className={cx(active && i === barIdx && "on")} />
+                ))}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Road({ view, transport, beat, onSection }: StageProps) {
+  // Nothing to choose between with one entry, or while looping one section.
+  const ref = useKeepInView(view.arrIdx);
+  if (view.arrIdx === undefined || view.arrangement.length < 2) return null;
+  const fill = roadFill(transport, view, beat);
+  const showing = transport.status !== "stopped" || transport.cue !== undefined;
+  const queued =
+    transport.status === "playing" && transport.jump?.kind === "section"
+      ? transport.jump.arrIdx
+      : undefined;
+  return (
+    <div className="strip">
+      <span className="strip-lbl">Song</span>
+      <div className="s-road" ref={ref}>
+        {view.arrangement.map((e, i) => (
+          <button
+            key={e.arrIdx}
+            type="button"
+            style={{ flexGrow: e.bars }}
+            className={cx(showing && e.arrIdx === view.arrIdx && "cur", e.arrIdx === queued && "q")}
+            aria-label={`${e.name}, ${e.bars} bars`}
+            aria-current={(showing && e.arrIdx === view.arrIdx) || undefined}
+            title="Play this section next"
+            onClick={() => onSection(e.arrIdx)}
+          >
+            <span
+              className="fill"
+              style={{ width: `${fill[i]! * 100}%`, background: `var(--sec-${e.color})` }}
+            />
+            <span className="swatch" style={{ background: `var(--sec-${e.color})` }} />
+            <span className="lbl">{e.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KeyStrip({ view, transport, onKeyLap }: StageProps) {
+  const showing = transport.status !== "stopped" || transport.cue !== undefined;
+  const ref = useKeepInView(view.keys.length > 1 ? view.lap : undefined);
+  if (view.keys.length < 2) return null;
+  const queued = transport.status === "playing" ? transport.keyJump : undefined;
+  return (
+    <div className="strip">
+      <span className="strip-lbl">Key</span>
+      <div className="keystrip" ref={ref}>
+        {view.keys.map((k, lap) => {
+          const cur = showing && lap === view.lap;
+          return (
+            <button
+              key={lap}
+              type="button"
+              className={cx(cur && "cur", lap === queued && "q")}
+              aria-current={cur || undefined}
+              title={cur ? "Repeat this key next" : "Play this key next"}
+              onClick={() => onKeyLap(lap)}
+            >
+              {k}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

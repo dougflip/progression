@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Practice } from "../model/schema";
-import { parseKeyList, withCycle } from "./practice";
+import { parseKeyList, toggleKey, withCycle } from "./practice";
 import { DEFAULT_PRACTICE } from "./settings";
 
 describe("parseKeyList", () => {
@@ -34,5 +34,14 @@ describe("withCycle", () => {
 
   it("needs keys for a custom cycle", () => {
     expect(() => withCycle(DEFAULT_PRACTICE, "custom")).toThrow(/needs its keys/);
+  });
+});
+
+describe("toggleKey", () => {
+  it("adds keys in tap order and removes a tapped key, keeping at least one", () => {
+    expect(toggleKey([], "A")).toEqual(["A"]);
+    expect(toggleKey(["A"], "E")).toEqual(["A", "E"]);
+    expect(toggleKey(["A", "E", "D"], "E")).toEqual(["A", "D"]);
+    expect(toggleKey(["A"], "A")).toEqual(["A"]);
   });
 });

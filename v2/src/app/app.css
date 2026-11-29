@@ -1,0 +1,731 @@
+/*
+ * The app's styles: direction A ("Stage & Studio", docs-internal/v2/explore/a-stage.html),
+ * tokens from explore/common.css. Dark first; light is the App tab's other theme.
+ * Phone first (360 px up); wide screens get bigger tiles and sheets as side panels.
+ */
+
+:root,
+[data-theme="dark"] {
+  --bg: #0f1012;
+  --surface: #17181b;
+  --surface-2: #202227;
+  --surface-3: #2a2d33;
+  --line: #2c2f35;
+  --text: #f2f2f0;
+  --text-2: #b4b6bb;
+  --text-3: #7d8088;
+  --now: #ffb547;
+  --now-ink: #1a1204;
+  --queued: #ffb547;
+  --danger: #ff6b6b;
+  --shade: #000a;
+  /* Section colours: a section's place in the doc (core/view.ts sectionColor). */
+  --sec-0: #6ea8fe;
+  --sec-1: #ff8f6b;
+  --sec-2: #7bd88f;
+  --sec-3: #c49bff;
+  --sec-4: #ffd166;
+  --sec-5: #5fd4d4;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #ececea;
+  --surface-3: #dcdcd8;
+  --line: #d6d6d1;
+  --text: #17181b;
+  --text-2: #4a4c52;
+  --text-3: #6f727a;
+  --now: #e58a00;
+  --now-ink: #ffffff;
+  --queued: #c77700;
+  --danger: #d43c3c;
+  --shade: #0005;
+  --sec-0: #2f6fd6;
+  --sec-1: #e0623a;
+  --sec-2: #2e9e4f;
+  --sec-3: #8a5ad6;
+  --sec-4: #c99400;
+  --sec-5: #1f9a9a;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: 2px;
+}
+a {
+  color: var(--text-2);
+}
+.muted {
+  color: var(--text-3);
+}
+.center {
+  text-align: center;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+.sp {
+  flex: 1;
+}
+.ovr {
+  color: var(--now);
+}
+
+.chipbtn {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.chipbtn.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+.chipbtn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 1.05rem;
+}
+.icon.lit {
+  border-color: var(--now);
+  color: var(--now);
+}
+
+/* ── STAGE ── */
+.stage {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: max(1rem, env(safe-area-inset-top)) 1.1rem 0;
+}
+.s-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+.s-title {
+  background: none;
+  border: 0;
+  padding: 0.2rem 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-align: left;
+}
+.s-meta {
+  display: block;
+  color: var(--text-3);
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-top: 0.1rem;
+}
+.status-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px dashed var(--now);
+  color: var(--now);
+  text-align: center;
+}
+.status {
+  margin: 0;
+  min-height: 1.6rem;
+  text-align: center;
+}
+.banner {
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+/* Key and tiles start at a fixed place near the top, whatever the section holds. */
+.s-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.6rem 0 1rem;
+}
+.keyrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.2rem;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  color: var(--text-2);
+}
+.keyval {
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+}
+.keyval.tap {
+  border: 0;
+  background: var(--surface-2);
+  border-radius: 0.6rem;
+  padding: 0.15rem 0.7rem;
+  min-height: 44px;
+}
+.keyval.tap::after {
+  content: " ▾";
+  font-size: 0.9rem;
+  color: var(--text-3);
+  vertical-align: middle;
+}
+
+.prog {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+.tile {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0.6rem 0.6rem 0.9rem;
+  min-height: 6rem;
+  min-width: 0;
+}
+.tile .n {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.tile .c {
+  /* Fills the tile's width by name length, so Bbm7b5 fits a one-bar tile. */
+  font-size: min(2.3rem, calc(150cqi / var(--len, 3)));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tile.past {
+  opacity: 0.5;
+}
+.tile.cur {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--now-ink);
+  opacity: 1;
+}
+.tile.cur .n {
+  color: var(--now-ink);
+}
+/* Dashed = going here instead of moving on: a tapped chord, or where ▶ resumes. */
+.tile.jump {
+  outline: 2px dashed var(--now);
+  outline-offset: 2px;
+}
+.tile .bars {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 0.2rem;
+}
+.tile .bars i {
+  flex: 1;
+  height: 0.2rem;
+  border-radius: 0.1rem;
+  background: currentColor;
+  opacity: 0.25;
+}
+.tile .bars i.on {
+  opacity: 1;
+}
+.s-beats {
+  display: flex;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.s-beats i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: transform 0.08s;
+}
+.s-beats i.on {
+  background: var(--text);
+  transform: scale(1.4);
+}
+
+/* SONG road and KEY strip */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.strip-lbl {
+  flex: 0 0 2.4rem;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
+/* Entries are sized by bars, but never narrower than a readable label: a long
+   arrangement scrolls sideways, keeping the current entry in view. */
+.s-road {
+  position: relative;
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  height: 2.75rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.s-road button {
+  position: relative;
+  flex-shrink: 0;
+  flex-basis: 0;
+  min-width: 3.6rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--surface-2);
+  overflow: hidden;
+  font-size: 0.64rem;
+  color: var(--text-2);
+  padding: 0;
+}
+.s-road .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.4;
+}
+.s-road .swatch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+}
+.s-road .lbl {
+  position: relative;
+  display: block;
+  padding: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.s-road button.cur {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.s-road button.q {
+  outline: 2px dashed var(--queued);
+  outline-offset: -2px;
+}
+.keystrip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.keystrip button {
+  flex: 1 0 auto;
+  min-width: 2.4rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+.keystrip button.cur {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+}
+.keystrip button.q {
+  outline: 2px dashed var(--queued);
+  outline-offset: -2px;
+  color: var(--text);
+}
+
+/* dock */
+.s-dock {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0.8rem 0 max(1.3rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.s-dock .grp {
+  display: flex;
+  gap: 0.45rem;
+}
+.s-dock .grp.r {
+  justify-content: flex-end;
+}
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.playbtn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 1.5rem;
+}
+.stopbtn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 1rem;
+}
+
+/* ── SHEETS (the ⚙ drawer, pickers) ── */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--shade);
+  z-index: 10;
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  max-height: 85dvh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-top-left-radius: 1.2rem;
+  border-top-right-radius: 1.2rem;
+  padding: 0.6rem 1.1rem max(1.4rem, env(safe-area-inset-bottom));
+  box-shadow: 0 -20px 60px var(--shade);
+  animation: slide-up 0.18s ease-out;
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(30%);
+    opacity: 0;
+  }
+}
+.grab {
+  width: 2.5rem;
+  height: 0.3rem;
+  border-radius: 1rem;
+  background: var(--surface-3);
+  margin: 0 auto 0.8rem;
+}
+.sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+.sheet-top b {
+  font-size: 1.05rem;
+}
+.d-tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.6rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.d-h {
+  font-size: 0.72rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  margin: 1rem 0 0.5rem;
+}
+.d-h .lower {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.d-sub {
+  font-size: 0.78rem;
+  color: var(--text-3);
+  margin: 0.45rem 0 0;
+  line-height: 1.45;
+}
+.where {
+  margin: 1.1rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+
+.seg {
+  display: flex;
+  background: var(--surface-2);
+  border-radius: 0.6rem;
+  padding: 3px;
+  gap: 3px;
+}
+.seg button {
+  flex: 1;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: none;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.seg button.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.keypick {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+}
+.keypick.dim {
+  opacity: 0.55;
+}
+.keypick button {
+  position: relative;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.keypick button.on {
+  border-color: var(--text);
+  background: var(--surface-3);
+}
+.keypick small {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.6rem;
+  color: var(--now);
+}
+
+.fader {
+  display: grid;
+  grid-template-columns: 2.75rem 5.5rem 1fr 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+.fader .mute {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.fader .mute.off {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.fader input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--text);
+}
+.fader span small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fader.master {
+  border-top: 1px solid var(--line);
+  margin-top: 0.3rem;
+  padding-top: 0.7rem;
+}
+
+.tgl {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.tgl small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.sw {
+  width: 2.6rem;
+  height: 1.5rem;
+  border-radius: 1rem;
+  background: var(--surface-3);
+  position: relative;
+  flex: 0 0 auto;
+}
+.sw i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(1.5rem - 6px);
+  height: calc(1.5rem - 6px);
+  border-radius: 50%;
+  background: var(--text-2);
+}
+.sw.on {
+  background: var(--now);
+}
+.sw.on i {
+  left: auto;
+  right: 3px;
+  background: var(--now-ink);
+}
+.credits {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+.list .row {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+}
+.list .row small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.7rem;
+  border: 1px solid var(--danger);
+  border-radius: 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* ── wide screens ── */
+@media (min-width: 900px) {
+  .stage {
+    padding: 1.3rem 2.5rem 0;
+  }
+  .s-main,
+  .stage > .strip,
+  .s-dock,
+  .banner {
+    max-width: 1000px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .keyval {
+    font-size: 3.4rem;
+  }
+  .tile {
+    min-height: 9rem;
+    padding: 1rem;
+  }
+  .tile .n {
+    font-size: 1rem;
+  }
+  .tile .c {
+    font-size: min(4rem, calc(150cqi / var(--len, 3)));
+  }
+  .sheet {
+    left: auto;
+    top: 0;
+    width: 400px;
+    max-height: none;
+    border-radius: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    animation-name: slide-in;
+  }
+  .grab {
+    display: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(30%);
+    opacity: 0;
+  }
+}

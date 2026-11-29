@@ -4,7 +4,7 @@ import { BackingTrack, Song, type SectionId } from "../model/schema";
 import { generateSong } from "./generate";
 import { DEFAULT_PRACTICE } from "./settings";
 import { STYLES } from "./styles";
-import { playerView, sectionSettings } from "./view";
+import { playerView, SECTION_COLORS, sectionColor, sectionSettings } from "./view";
 
 const ARR: PlayScope = { kind: "arrangement" };
 const id = (s: string) => s as SectionId;
@@ -110,6 +110,29 @@ describe("playerView", () => {
       "1:Chorus",
       "2:Verse",
     ]);
+  });
+
+  it("sizes the road by bars and colours sections by their place in the doc", () => {
+    const v = playerView(bt, DEFAULT_PRACTICE, { arrIdx: 1, lap: 0, bar: 0 }, ARR, STYLES);
+    expect(v.arrangement.map((e) => [e.name, e.bars, e.color])).toEqual([
+      ["Verse", 5, 0],
+      ["Chorus", 1, 1],
+      ["Verse", 5, 0],
+    ]);
+    expect(v.section).toMatchObject({ name: "Chorus", color: 1 });
+  });
+
+  it("section colours wrap around the palette", () => {
+    const sections = Array.from({ length: SECTION_COLORS + 1 }, (_, i) => ({
+      id: `s${i}`,
+      name: `S${i}`,
+      progression: "I",
+      barsPerChord: 1,
+    }));
+    const many = BackingTrack.parse({ ...bt, sections, arrangement: sections.map((s) => s.id) });
+    const song = generateSong(many, STYLES);
+    expect(sectionColor(song, id(`s${SECTION_COLORS}`))).toBe(0);
+    expect(sectionColor(song, id("s1"))).toBe(1);
   });
 
   it("names chords in the lap's key while cycling", () => {
