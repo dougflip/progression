@@ -63,7 +63,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 
 ## Practice
 
-- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key.
+- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key; fourths spell lap keys with flats, fifths with sharps (v1), so Eb in fifths shows as D#.
 - `custom` plays its keys as given (absolute keys). The song key is ignored while cycling, so v1's "key must equal `customCycleKeys[0]`" invariant goes away.
 - A cycle lap ends when the arrangement completes (in manual advance, or looping one section: when the section ends); the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
 - `advance: manual` repeats the current arrangement position until a jump is queued. The UI calls it "When a section ends: Go on (auto) / Repeat it (manual)". A section jump lands when the current pass of the section ends; a chord jump at the next bar.

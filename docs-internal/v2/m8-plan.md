@@ -72,7 +72,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | --- | ---------------------------------------------- | ----------- |
 | 1   | Mockup sync                                    | done        |
 | 2   | Skeleton + the stage                           | done        |
-| 3   | Library, links, import, Share                  | in review   |
+| 3   | Library, links, import, Share                  | done        |
 | 4   | Studio: backing-track editing                  | not started |
 | 5   | Loops                                          | not started |
 | 6   | Composer (may split: overview, section editor) | not started |
@@ -119,7 +119,7 @@ The first real app at `/progression/v2/`. Everything later chunks build on, plus
 
 **Out of scope:** the library, links, Share, editing and loops.
 
-### 3. Library, links, import, Share (in review)
+### 3. Library, links, import, Share (done)
 
 **Result.** `?s=` links open in the app (the bench forward is gone). Built:
 
@@ -215,4 +215,5 @@ Add questions found during a chunk here, with the chunk number.
 - (3) Opening the same link twice adds two items. Notice duplicates (same doc) later?
 - (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
+- (3) A fifths cycle spells every lap key with sharps (v1), so a song in Eb shows its first lap as D#. Keep the song's own spelling for the first lap, or spell each lap from the song key's side? (`lapKeys` in `core/settings.ts`)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
