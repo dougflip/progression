@@ -64,7 +64,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 
 - `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key.
 - `custom` plays its keys as given (absolute keys). The song key is ignored while cycling, so v1's "key must equal `customCycleKeys[0]`" invariant goes away.
-- A cycle lap ends when the arrangement completes; the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
+- A cycle lap ends when the arrangement completes (in manual advance, or looping one section: when the section ends); the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
 - `advance: manual` repeats the current arrangement position until a jump is queued. The UI calls it "When a section ends: Go on (auto) / Repeat it (manual)". A section jump lands when the current pass of the section ends; a chord jump at the next bar.
 - While cycling, every repeat in manual advance is a lap: "Repeat it" + a cycle plays the section in each key in turn. Tap the current key in the KEY strip to stay in it for one more pass.
 - Mutes are intent ("play without drums"), so they're shareable. Levels are device-specific, so they aren't.
@@ -131,6 +131,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 - **Jumps:** tap a chord chip (→ that chord's bar) or a section in the SONG scrubber / arrangement (→ its first bar).
   - While playing, a **section jump** is queued and lands when the current section finishes (cue "chorus next" mid-verse, play into it). It stays outlined until then; a new tap replaces it.
   - While playing, a **chord jump** lands at the next bar (precise navigation within what you hear).
+  - Section and chord jumps share one queued slot: the last tap wins, so there's only ever one dashed target.
   - While paused/stopped: moves where ▶ starts.
   - A chord jump lands on its bar, so the cue outlines every chord in that bar. Later option (engine-only): land on the chord's own beat by switching mid-bar at the same in-bar offset.
 - **Key jumps** (KEY scrubber, shown whenever a cycle is on) are the one exception: they land at the end of the current lap (end of the section in manual advance).

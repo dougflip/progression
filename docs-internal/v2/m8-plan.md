@@ -121,11 +121,56 @@ The first real app at `/progression/v2/`. Everything later chunks build on, plus
 
 ### 3. Library, links, import, Share
 
-Brief written after chunk 2. Start from `storage/library.ts` (pure store rules) and `stage/Pickers.tsx` (the starter list the library replaces). Remove the `?s=` forward to the bench in `app/main.tsx`. ↗ goes in the dock's empty right slot (`Stage.tsx`). Known scope (see `decisions.md` → Library and URL state):
+Everything about getting songs in and out: the library, links, import and Share. Rules: `decisions.md` → Library and URL state. The frozen `mockup.html` draws the library and Share sheets (flows, confirms, wording). Restyle them in direction A.
 
-- The library from the title ▾: Scratch, Keep, starters (confirm if Scratch is edited), your items (badges, Duplicate with loop-audio copy, Delete naming the recordings), + New song.
-- `?s=` links: added and opened, the param removed from the address bar, invalid links shown readably. Pasted JSON import.
-- Share (↗): link, practice toggle with summary, length warning, copy / Web Share.
+**Start from:**
+
+- `storage/library.ts`: pure store rules. Add each new rule there as a pure, tested function: keep Scratch, add an item from an envelope, duplicate, delete, new song.
+- `stage/Pickers.tsx`: the starter list the library replaces.
+- `app/main.tsx`: remove the `?s=` forward to the bench.
+- `Stage.tsx`: ↗ goes in the dock's empty right slot.
+
+**Library** (title ▾ opens it)
+
+- Scratch at the top, with its state.
+- **Keep**: names Scratch into a new saved item (`origin: "created"`) and resets Scratch.
+- Starters load into Scratch. If Scratch is edited, confirm first (as chunk 2 does).
+- **Yours**: newest first, with badges (song / backing track, shared / imported, cycling). Tapping an item opens it on the stage.
+- **Duplicate**: copies the doc under new take ids and copies their audio (`decisions.md` → Looper). Save the audio before the doc, so a doc never names audio that failed to copy.
+- **Delete**: an inline confirm that names the recordings ("…and its 3 recordings"), then `loopStore.deleteItem`.
+- **+ New song**: a minimal valid `Song` (one empty 4-bar section) as a pure core function. It opens on the stage until the studio exists (chunk 4).
+- No rename yet; renaming lives in the studio (chunk 4).
+- An unreadable saved library (backed up by chunk 2) gets a one-time notice saying a backup was kept.
+
+**Links and import**
+
+- **On load with `?s=`:** decode → validate → strip takes (`withoutTakes`) → a new saved item (`origin: "shared"`, its practice or the default) → open it. Then `history.replaceState` drops the param, so a refresh doesn't add it again. Opening the same link twice adds two items; that's fine for now.
+- **An unreadable or invalid link** shows a readable message with the errors. The app opens normally and nothing is lost.
+- **Import**: in the library, paste JSON (a doc or an envelope). Same path, with `origin: "imported"` and the errors listed.
+
+**Share (↗)**
+
+- A sheet showing the link for the open item: the envelope, no takes, and the practice toggle with its summary (on by default when it differs from the default practice).
+- Show the URL length, with a warning when it's long (about 2,000+ characters).
+- **Copy**, plus **Share** via the Web Share API where it's available.
+- A line saying what's never included. When the item has takes: "Recordings stay on this device".
+
+**Must fix: the bench and the app share loop audio.** Both use IndexedDB `progression-v2` / `loopAudio`. The bench's startup sweep (`Bench.tsx`, `savedTakeIds`) deletes every take its own entries don't name, so once the app has takes, opening the bench would wipe the app's recordings, and an app sweep would wipe the bench's. Give the bench its own database name (`progression-v2-bench`; it's a dev tool, so losing its old takes is fine). The app's startup sweep and persistent-storage request can then come here or in chunk 5.
+
+**Tests**
+
+- Unit tests for every new `storage/library.ts` function, and the link and import paths, with invalid input.
+- Component tests for the library and Share sheets.
+- e2e:
+  1. Open a share link: the item is added, the param is gone and the item plays.
+  2. Open an invalid link: a message, and the app still works.
+  3. Keep Scratch.
+  4. Replace an edited Scratch with a starter, after the confirm.
+  5. Duplicate, then delete.
+  6. Share from one browser context and open the link in another, with the same song and practice.
+  7. Import pasted JSON.
+
+**Out of scope:** the studio, renaming, and the Loops UI. Duplicate and Delete must still handle audio correctly.
 
 ### 4. Studio: backing-track editing
 
@@ -153,8 +198,6 @@ Add questions found during a chunk here, with the chunk number.
 - (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
 - (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Direction A's groove presets may replace it. (chunks 4 and 6)
 - (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
-- (2) A section jump and a chord jump share one slot (`Transport.jump`): tapping a chord after queuing a section replaces the section jump. Keep, or let both stand?
-- (2) An unreadable saved library is backed up and logged, and the app starts fresh. Should the user be told? (chunk 3)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
-- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles?
+- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
