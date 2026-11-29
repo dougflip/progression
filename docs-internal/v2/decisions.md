@@ -31,31 +31,42 @@ Background and goals: `version-2.md`.
 - **Practice** (separate `Practice` object, works the same in both modes): cycle + custom keys, advance (auto/manual), channel mutes.
   - Room to grow: new practice-time settings go here, not into the song.
 - **Local only**: volume levels, playback position, theme, keep-awake.
+  - localStorage keys: `progression-v2-library` (`LibraryStore`), `progression-v2-mix` (`Mix`), `progression-v2-prefs` (`AppPrefs`). Each is validated on load; a library that no longer validates is copied to a backup key, never wiped, and the app starts fresh.
 - Resolution: a section override always wins; otherwise the section uses the song value.
   - Changing a song-level setting affects every section without an override, from the next bar. Sections with an override are unaffected.
   - The UI labels song-level controls as "Song", and the player shows what the current section actually plays, with overrides marked.
-- Mixer changes (mutes, levels) apply instantly, not at the next bar; they're channel gains, not scheduled notes. Both live in one Mix sheet despite being stored separately.
+- Mixer changes (mutes, levels) apply instantly, not at the next bar; they're channel gains, not scheduled notes. Both live in the ⚙ drawer's Mix tab despite being stored separately.
 
 ## Screens
 
-- **Play view is home** in both modes, stopped or playing. No automatic view switching.
-  - Player header (larger "stage" presentation), song-level pills (backing: style, drums, bass, voicing, tempo; composer: tempo, swing, voicing), practice (cycle, advance), ✎ Edit.
-- **Edit** holds everything else. Backing: sections, overrides, arrangement, "Open in composer". Composer: song overview (instruments, sections, arrangement) → section editor.
-  - **Done** returns to the play view. Pills live only on the play view (no duplicate controls).
-- The action bar (Mix, transport, SONG/KEY scrubbers, Share) is on every screen; playback continues across navigation.
-- **⚙ Settings** (a sheet) holds every device preference: theme, keep-awake, loop offset, silence while recording, plus sound credits. The Loops sheet also shows the two looper prefs.
-- "Open in composer" and "New song" open the new song item on its song overview.
+Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep the earlier decisions until their chunk confirms the change (`m8-plan.md` → "Where direction A differs").
+
+- **The stage is home** in both modes, stopped or playing: what's playing, big. No automatic view switching; playback continues across screens.
+  - Top: the title ▾ (opens the starter list; the library in chunk 3) with "♩ tempo · style" (songs: meter) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
+  - The key ("Key of C", tap to change `doc.key`; while cycling it shows the lap's key, and the KEY strip says the rest), the section's chord tiles, beat dots, the SONG road, the KEY strip while cycling.
+  - The dock: ⚙, ■, ▶/❚❚ (and ↗ Share in chunk 3). It replaces the action bar on the stage.
+- **⚙ drawer** (one sheet, tabs) holds everything you adjust while playing: **Practice** (cycle, custom keys, "When a section ends: Go on / Repeat it"), **Mix** (mute and level per channel, named by the sound playing), **App** (theme, keep-awake, sound credits; loop offset and "silence while recording" join with Loops). The Loops tab comes in chunk 5. It replaces the separate Mix and Settings sheets.
+- Sheets slide up from the bottom with Close at the top right (a side panel on wide screens). Escape or the backdrop also closes them.
+- Still to come (earlier decisions stand until then): the studio for editing (chunk 4), "Open in composer" and "New song" opening the new item in the studio.
 
 ## Player UI
 
-- The same player header appears on the play view and the section editor: key, section name + its resolved settings, chord chips (numeral + resolved name, v1 highlighting with bar-progress dots), beat dots.
+- Chord tiles: the shown section's chords, numeral and name in the current key, one grid column per bar (1–4). The sounding chord is lit, earlier ones dimmed; a chord longer than a bar shows bar dots.
+- **Dashed means "going here instead"**: a tapped chord (lands at the next bar; tap again to cancel), a queued section in the SONG road, a queued key in the KEY strip, or where ▶ resumes when paused. A status line says "Paused · ▶ resumes at the dashed chord" or "Loading sounds…".
+- The key row and the tiles start at a fixed place near the top, so they don't move as sections change.
+- **SONG road**: the arrangement, each entry sized by its bars (never narrower than a readable label) and coloured by its section, filled as it plays. A long arrangement scrolls sideways and keeps the current entry in view; so does the KEY strip. Tap to queue a section (tap again to cancel). Hidden when the arrangement has one entry, and while looping one section.
+- **Section colours** come from the section's place in the doc's section list (`sectionColor`, six colours, wrapping), so a section keeps its colour wherever it appears. Never stored.
+- **Sound names** come from one label map (`core/sounds.ts`), never from patch ids. A custom patch is named by its key.
+- While ▶ waits for sounds, ❚❚ or ■ cancels. A playback error shows a banner (`role="alert"`); the engine has paused on a bar and ▶ carries on.
+- Keep-awake (on by default) holds a screen wake lock while playing.
 
 ## Practice
 
 - `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key.
 - `custom` plays its keys as given (absolute keys). The song key is ignored while cycling, so v1's "key must equal `customCycleKeys[0]`" invariant goes away.
 - A cycle lap ends when the arrangement completes; the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
-- `advance: manual` repeats the current arrangement position until a jump is queued. A section jump lands when the current pass of the section ends; a chord jump at the next bar.
+- `advance: manual` repeats the current arrangement position until a jump is queued. The UI calls it "When a section ends: Go on (auto) / Repeat it (manual)". A section jump lands when the current pass of the section ends; a chord jump at the next bar.
+- While cycling, every repeat in manual advance is a lap: "Repeat it" + a cycle plays the section in each key in turn. Tap the current key in the KEY strip to stay in it for one more pass.
 - Mutes are intent ("play without drums"), so they're shareable. Levels are device-specific, so they aren't.
 
 ## Time

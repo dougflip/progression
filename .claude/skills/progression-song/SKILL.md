@@ -169,7 +169,7 @@ transpose them. Never write absolute chord names (C7) in a doc.
     the song's key
   - `{ "kind": "custom", "keys": ["C", "Eb", "F#"] }`
 - `advance`: `auto`, or `manual` (the current section repeats until the user moves
-  on).
+  on; with a cycle, each repeat is in the next key).
 - `mutes`: `{ "chords"?, "bass"?, "drums"?, "loops"? }`. Use it for requests like
   "practice without the bass".
 

@@ -62,6 +62,8 @@ export default defineConfig({
         main: resolve(import.meta.dirname, "index.html"),
         docs: resolve(import.meta.dirname, "docs.html"),
         v2: resolve(import.meta.dirname, "v2/index.html"),
+        // The engine bench stays reachable for engine work.
+        "v2-bench": resolve(import.meta.dirname, "v2/bench.html"),
       },
       output: {
         manualChunks: (id) => {
@@ -70,9 +72,12 @@ export default defineConfig({
         },
         // v2's JS goes under v2/ so v1's service worker can skip it (globIgnores).
         entryFileNames: (chunk) =>
-          chunk.name === "v2" ? "v2/assets/[name]-[hash].js" : "assets/[name]-[hash].js",
-        chunkFileNames: (chunk) =>
           chunk.name.startsWith("v2") ? "v2/assets/[name]-[hash].js" : "assets/[name]-[hash].js",
+        // Chunks shared by the v2 app and the bench hold v2 code, so they go there too.
+        chunkFileNames: (chunk) =>
+          chunk.name.startsWith("v2") || chunk.moduleIds.some((id) => id.includes("/v2/src/"))
+            ? "v2/assets/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
         assetFileNames: (asset) =>
           asset.names.some((n) => n.startsWith("v2"))
             ? "v2/assets/[name]-[hash][extname]"

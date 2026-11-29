@@ -1,137 +1,160 @@
 # Progression v2 — M8 plan (UI)
 
-M8 is built in chunks, one session per chunk. This file holds them together: the order, a brief for each, and the checklist that keeps them consistent. Rewrite it as chunks finish; don't append history.
+M8 is built screen by screen, as working React, one PR per chunk and one fresh session per chunk. Each screen is used on a real phone and tuned until it's about 80–90% right, then the next one starts. The UI will keep changing after M8; what has to hold from the start is the skeleton and the consistency rules below.
+
+The user checks back with a coordinator session between chunks to keep the pieces fitting together. Rewrite this file as chunks finish; don't append history.
+
+## References
+
+- **Look and layout:** `explore/a-stage.html` (direction A, "Stage & Studio"), with its tokens in `explore/common.css`. Playing is a **stage**; creating is a **studio**. The other two directions (`b-chart`, `c-tracks`) are discarded; mixing an idea in from them is fine if the user asks.
+- **Behaviour:** `decisions.md` and `data-model.md`. A sketch never overrides them silently.
+- **`mockup.html` is frozen.** It's no longer maintained. Use it for flows and states direction A doesn't draw (library, share, confirms, composer details). The code is the spec for every screen that has been built.
+
+### Where direction A differs from `decisions.md`
+
+The chunk that builds each area confirms these with the user, then rewrites `decisions.md` to match:
+
+- **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
+- **No action bar on every screen.** The stage's dock is built (chunk 2); the studio's mini player (■ ▶, what's playing, Done) comes in chunk 4.
+- **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. This replaces "pills live only on the play view". (Chunks 2 and 4.)
+- **Grooves split into a drum part and a bass part**, each picked from presets. That may be a model change for backing tracks (today one `style` drives both, plus a simple/busy variant each). (Chunk 4.)
+- **Chord entry by numeral keypad**, which shows each chord's name in the current key. (Chunk 4.)
 
 ## How a chunk session works
 
-1. Read `decisions.md`, `data-model.md`, `milestones.md` (as AGENTS.md says), then this file, then `mockup.html` for the screens your chunk touches.
-2. Work only on your chunk's scope. If you find something outside it (a gap, a contradiction, a better idea), note it under **Open questions** below instead of fixing it.
-3. Design chunks change `mockup.html`. The user reviews it in a browser; iterate with them until they're happy.
-4. Before finishing:
-   - Record new decisions in `decisions.md` / `data-model.md` (rewrite in place).
-   - Update your chunk's **Status** line here, and the next chunk's brief if your work changed it.
-   - Give the user a short report for the coordinator session: what changed, decisions made, deviations from the brief, open questions.
+1. Read `decisions.md`, `data-model.md`, `milestones.md` (as AGENTS.md says), then this file, then the parts of `explore/a-stage.html` your chunk builds.
+2. Agree the scope with the user, then build. Iterate with the user on their phone and laptop until they're happy enough to move on. The user does all manual testing, so give them a short numbered list of what to try.
+3. Stay in scope. Anything outside it goes under **Open questions** here, not into the code.
+4. Ship it as one PR: `npm run check` and `npm run test:quiet` pass; component tests; e2e tests for the chunk's flows (ask the user before running e2e, per AGENTS.md).
+5. Before finishing:
+   - Rewrite `decisions.md` / `data-model.md` for whatever this chunk decided or changed.
+   - Update this file: your chunk's status, the next chunk's brief if your work changed it, and the open questions.
+   - Give the user a short report for the coordinator: what shipped, decisions made, deviations from the brief, open questions, anything the next chunk must know.
 
 ## Consistency checklist
 
-Every chunk, design or build, keeps to these. A review checkpoint checks them across the whole app.
+Every chunk keeps to these. The coordinator checks them between chunks.
 
 **Structure**
 
-- The play view is home. ✎ Edit → edit screens → **Done** returns to it. No automatic view switching; playback continues across navigation.
-- Screens are for editing a doc. Everything else is a **sheet** (bottom sheet, Close at top right): Library, Mix, Share, Loops, Settings, Instruments, Section settings.
-- The action bar (scrubbers, Mix, ■ ▶, position, Share) is on every screen.
-- A control lives in one place. Song-level pills are only on the play view.
+- **Stage** (playing) is home. ✎ opens the **studio** (creating); **Done** returns to the stage. No automatic switching; playback continues across both.
+- The stage shows what's playing, big: the key, the chord tiles (current and next), the beat, the SONG road and the KEY strip while cycling. Nothing for editing the song.
+- The studio always has the mini player on top.
+- Drawers and sheets slide up from the bottom, with Close at the top right. A control lives in one place.
 
-**Settings and overrides**
+**Data and logic**
 
-- Song-level controls are labelled **Song**. A section override is visibly marked wherever its value shows (player header, section cards).
-- Override pickers offer "Song default (_value_)" first; choosing it removes the override (an override is a present field).
-- What a section plays comes from the core's view functions (`core/view.ts`), never worked out in components. If the UI needs new derived data, add a pure, tested view function.
+- Components hold no music logic. What a section plays, names, colours and positions come from the core's view functions (`core/view.ts`) or engine events. New derived data means a new pure, tested view function.
+- The doc and practice are immutable values. Edits make new ones and autosave.
+- Say where data lives when it matters: "saved with practice (shared)" vs "this device only".
 
 **Words and icons**
 
-- One icon per concept, everywhere: ⭐ style · 🥁 drums · 🎸 bass · 🎹 chord sound · 🎵 voicing · ♩ tempo · 🔁 cycle · ⏭️ advance · 🎙 loops · 🎚 Mix · 📚 Library · ⚙ Settings.
-- Sound names come from one label map (chunk 2 defines it), never from patch ids.
-- Short, plain sentences. Say where data lives when it matters: "saved with practice (shared)" vs "this device only".
+- One icon per concept, everywhere: ⭐ style · 🥁 drums · 🎸 bass · 🎹 chord sound · 🎵 voicing · ♩ tempo · 🔁 cycle · 🎙 loops · 🎚 Mix · ⚙ settings · ✎ create · ↗ share · 📚 library.
+- Sound names come from one label map (made in chunk 2), never from patch ids.
+- Song-level values are labelled **Song** where a section could override them. A section override is marked (direction A: the accent outline) wherever its value shows.
+- Short, plain sentences.
 
 **Actions and errors**
 
 - Destructive actions use an inline confirm that names what's lost ("Delete “Blues” and its 3 recordings?"). No browser `confirm()`/`alert()`.
-- Errors are typed unions turned into text by one exhaustive switch per type (as `Looper.tsx` does). Errors never stop playback unless the engine says so; banners use `role="alert"`.
+- Errors are typed unions turned into text by one exhaustive switch per type (as `app/player/Looper.tsx` does). Errors never stop playback unless the engine says so; banners use `role="alert"`.
 - Empty states say what to do next.
 
 **Platform**
 
-- Phone first: works at 360 px wide, touch targets ≥ 40 px, no hover-only controls. Then laptop.
-- The mockup is the spec: a build chunk matches it, or updates it in the same PR when reality differs.
+- Phone first: works at 360 px wide, touch targets ≥ 44 px, no hover-only controls. Then laptop (direction A uses the extra width for side panels).
+- Dark theme first. Light comes with the App tab.
 
 ## Chunks
 
-| #   | Chunk                                                           | Kind   | Status      |
-| --- | --------------------------------------------------------------- | ------ | ----------- |
-| 1   | Mockup sync                                                     | design | done        |
-| 2   | Sound pickers, runtime states, Settings                         | design | not started |
-| 3   | Loops sheet                                                     | design | not started |
-| 4   | Links, import, library                                          | design | not started |
-| 5   | Review: design                                                  | review | not started |
-| 6   | Build A: shell, play view, library, Mix, Share, Settings, links | build  | not started |
-| 7   | Build B: backing editing, sound pickers, Loops sheet            | build  | not started |
-| 8   | Design: composer                                                | design | not started |
-| 9   | Build C: composer                                               | build  | not started |
-| 10  | Review: final + e2e                                             | review | not started |
+| #   | Chunk                                          | Status      |
+| --- | ---------------------------------------------- | ----------- |
+| 1   | Mockup sync                                    | done        |
+| 2   | Skeleton + the stage                           | done        |
+| 3   | Library, links, import, Share                  | not started |
+| 4   | Studio: backing-track editing                  | not started |
+| 5   | Loops                                          | not started |
+| 6   | Composer (may split: overview, section editor) | not started |
+| 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
 
-### 1. Mockup sync
+### 1. Mockup sync (done)
 
-Make the mockup match what's built, without designing anything new. Replace the mockup's stand-in data with the real values:
+The mockup's data layer was ported from the real code, and its starters are the fixtures. Every Data-sheet object validates against the schema. The mockup is now frozen (see References).
 
-- Built-in sounds: chords `pad-v1`, `piano-v1`, `epiano-fm-v1`, `crunch-v1`; bass `bass-v1`, `bass-electric-v1`; drums `kit-v1` only. Refs are `{ kind, id }` (`PatchRef`).
-- Styles: all 7 (`core/styles.ts`). Keys: all 17 `KEY_NAMES`. Tempo 40–220.
-- Practice: `Cycle` union (custom carries its keys); mutes include `loops`; the loops channel shows in Mix in both modes and can be muted.
-- Library items: `kind` scratch/saved, `state` pristine/edited, `origin` created/shared/imported.
-- Swing: show an agent-written value that isn't a preset (e.g. "Swing 50%").
-- Remove "major" from the key row (there's no mode; minor tunes use `i`).
-- Instruments sheet: drop "Simulate agent"; custom patches are ones the song already has (from agent JSON).
-- Section settings: chord and bass sound overrides; meter options as built (songs: any meter; backing: 4/4).
-- Section editor: only make it not wrong (show the lanes a song uses; don't lose non-chord-tone bass notes). Its redesign is chunk 8.
+### 2. Skeleton + the stage (done)
 
-Done when: the Data sheet's JSON for every mode would validate against `schema.ts`.
+**Result.** `/progression/v2/` is the app; the bench moved to `/progression/v2/bench.html` (`app/benchMain.tsx`), and `?s=` links are forwarded to it until chunk 3. Built:
 
-Result: the mockup's data layer is ported from the real code (numerals, spelling, styles, generator, `lapKeys`, patches) and its starters and "shared link" song are the fixtures. Checked by running the mockup headlessly through backing, composer, shared-link and library flows and validating every Data-sheet object with the Zod schema (132 checks, all valid). The "shared link" song is `song-overrides-slash-pitches` plus two custom patches and swing 50%.
+- Tuned with the user: key and tiles at a fixed place near the top; the SONG road hidden for one entry and scrolling (current entry kept in view) when long; no cycle text by the key; "Repeat it" + a cycle plays each repeat in the next key (`core/transport.ts`). Tempo stays off the stage (it's seldom changed while playing; the studio has it).
+- Storage: `storage/library.ts` (pure: first run, `editCurrent`, `loadStarter`, `starterNeedsConfirm`) and `storage/local.ts` (validated localStorage for library, `Mix`, `AppPrefs`; an unreadable library is backed up, never wiped). Starters are the `starter-*` fixtures (`app/starters.ts`); first run puts the 12-bar blues in Scratch.
+- `app/appEngine.ts` (one engine, pulls the open item; a backing track's song is generated once per doc value), `app/App.tsx` (state, autosave, sheets), `app/stage/Stage.tsx`, `SettingsDrawer.tsx`, `Pickers.tsx` (key sheet, starter list with inline confirm), `ui/controls.tsx` (Sheet, Seg, Switch, `cx`), `useWakeLock.ts`, `app.css` (tokens, dark and light).
+- View data: `playerView` arrangement entries carry `bars` and `color` (`sectionColor`); `derive.ts` adds `roadFill` and `tileSpan`; `core/practice.ts` adds `toggleKey`; `core/sounds.ts` is the label map.
+- Engine: pausing while waiting for sounds now emits a `transport` event, so "Loading sounds…" clears.
+- `silenceWhileRecording` is left for chunk 5. The bench keeps its own state and looper prefs.
 
-### 2. Sound pickers, runtime states, Settings
+The brief as written:
 
-- **Sound label map**: a display name (and short description) for every built-in patch, in one place the app will import. The mockup's `BUILTIN_PATCHES` labels (Pad, Piano, …) are stand-ins to replace.
-- **Backing-track sounds**: a 🎹 chord-sound pill on the play view (and 🎸 bass sound: decide pill vs combined "Sounds" pill); per-section overrides on backing Edit section cards. Built-ins only. The player header shows the section's sound, marked when overridden.
-- **Runtime states**: "Loading sounds…" after ▶ (and cancel), the playback-error banner (paused on a bar; ▶ resumes), a sampler that failed to load (falls back to the synth: say so or not?).
-- **⚙ Settings sheet**: theme, keep-awake, loop offset, silence while recording, sound credits (`SOUND_CREDITS`). Replaces the ◐ button.
+The first real app at `/progression/v2/`. Everything later chunks build on, plus the stage, tuned until it feels right.
 
-### 3. Loops sheet
+**Skeleton**
 
-One sheet, both modes, for the section shown in the player (see `decisions.md` → Looper). Start from the bench's `app/player/Looper.tsx`, which has the states, errors and texts already.
+- App shell at `/progression/v2/`. The bench stays reachable for engine work as a second entry (e.g. `/progression/v2/bench.html`).
+- Design tokens from `explore/common.css` in the app's CSS (dark first).
+- Persistence: `LibraryStore` (localStorage) with Scratch. On first run Scratch holds a starter. It autosaves the current item's doc and practice. `Mix` levels and `AppPrefs` are saved too. `silenceWhileRecording` joins `AppPrefs` here or in chunk 5; it's local storage, so a version bump or an optional field, not a doc change.
+- A drawer/sheet component, and the sound label map.
+- Reuse the bench's pieces (`usePlayback`, `app/player/*`, `derive.ts`) and restyle them rather than rewrite. The bench keeps working.
 
-- Opened by 🎙 on the play view and from the section editor. How does the play view show a section has takes, and that loops are off while cycling?
-- Record: idle → waiting for bar 1 → recording → saving; cancel; every `RecordError`. Arming loops the section: how is that shown, and what happens to the scope when the sheet closes?
-- Take rows: on/off, level, delete (inline confirm), warnings (`TakeWarning`), problems (`LoopProblem`), names.
-- Loop offset and silence-while-recording (also in Settings).
-- Where else takes show: song overview cards, Mix (loops channel), Share ("recordings stay on this device"), delete confirms.
+**The stage** (`a-stage.html`: play, cycle and paused states)
 
-### 4. Links, import, library
+- Top: title ▾ (for now opens a simple starter list that loads into Scratch; chunk 3 turns it into the library), meta (♩ tempo · style), ✎. Until chunk 4, ✎ is hidden or disabled.
+- Key row: tap to change the key (edits `doc.key`). While cycling it shows the lap's key and the cycle.
+- Chord tiles: current and next, numeral and name, bar dots. Tap to jump (cued outline). Paused chip.
+- Beat dots. SONG road (sections sized by bars, section colours, progress fill, tap to queue a jump). KEY strip while cycling (tap to repeat or skip a key).
+- Dock: ⚙, ■, ▶/❚❚, ↗. Share can stay hidden until chunk 3.
+- Runtime states: "Loading sounds…" after ▶, the playback-error banner, keep-awake while playing.
+- ⚙ drawer with tabs: **Practice** (cycle, custom keys picked in tap order, Go on / Repeat it), **Mix** (mute and level per channel with the sound's name; loops channel shown), **App** (theme, keep-awake, sound credits). The Loops tab comes in chunk 5.
 
-- Opening a `?s=` link: added as a new item (`origin: "shared"`) and opened on its play view; what the user sees; the param is removed from the address bar so a refresh doesn't add it again. Invalid or unreadable link: readable errors, nothing lost, app still opens.
-- Import (pasted JSON, doc or envelope): validation errors shown readably; `origin: "imported"`.
-- Library: Scratch, Keep, starters (confirm if Scratch is edited), Yours (badges, Duplicate, Delete with recordings named), + New song. First run.
-- Share sheet: link, practice toggle with summary, length warning, copy / Web Share.
+**Tests:** component tests for the stage and drawer. e2e: first run plays a starter; play, pause, resume, stop; tap a section to queue a jump; turn a cycle on and see the KEY strip; a mute and a level survive a reload.
 
-### 5. Review: design
+**Out of scope:** the library, links, Share, editing and loops.
 
-A fresh session reads the whole mockup against this checklist and the decisions. Lists inconsistencies; the user decides fixes. No new features.
+### 3. Library, links, import, Share
 
-### 6–7. Build A and B
+Brief written after chunk 2. Start from `storage/library.ts` (pure store rules) and `stage/Pickers.tsx` (the starter list the library replaces). Remove the `?s=` forward to the bench in `app/main.tsx`. ↗ goes in the dock's empty right slot (`Stage.tsx`). Known scope (see `decisions.md` → Library and URL state):
 
-Briefs are written after chunk 5, from the finished mockup. Known scope:
+- The library from the title ▾: Scratch, Keep, starters (confirm if Scratch is edited), your items (badges, Duplicate with loop-audio copy, Delete naming the recordings), + New song.
+- `?s=` links: added and opened, the param removed from the address bar, invalid links shown readably. Pasted JSON import.
+- Share (↗): link, practice toggle with summary, length warning, copy / Web Share.
 
-- **A**: app shell replacing the bench as `/progression/v2/` (keep the bench reachable for engine work), `LibraryStore` and `AppPrefs` persistence (add `silenceWhileRecording`), autosave, play view, Mix, Share, Settings, library, links and import, loop-audio copy for Duplicate.
-- **B**: backing Edit (sections, overrides, sound pickers, arrangement, Open in composer with audio copy), Loops sheet.
-- Tests: component tests for the screens; e2e flows (v1's Playwright setup) listed in each brief.
+### 4. Studio: backing-track editing
 
-### 8–9. Composer
+Brief written after chunk 3. Known scope: the studio from `a-stage.html` for backing tracks. That means the title, the song row (key, tempo, grooves, voicing, sounds: built-ins only), section cards with the numeral keypad and per-section overrides, song order, and Open in composer (with loop-audio copy). Settle the groove split (drums and bass presets) against the model first.
 
-Design pass first (section editor with 10 drum lanes, any meter, every bass pitch kind, Regenerate, Instruments, Section settings), then build.
+### 5. Loops
 
-### 10. Review: final + e2e
+Brief written after chunk 4. Known scope: the Loops tab in the ⚙ drawer (`a-stage.html`: d-loops), plus how the stage shows takes and "loops are off while cycling". The bench's `app/player/Looper.tsx` has the states, errors and texts.
 
-Whole-app review against this checklist; e2e coverage of the main flows; docs (`docs.html`) and version bump per AGENTS.md.
+### 6. Composer
+
+Brief written after chunk 5. Direction A's studio "section" view (grid, tools, inspector) is the starting point. It must cover 10 drum lanes, any meter, every bass pitch kind, Regenerate, instruments and section settings. Expect to split it into two PRs.
+
+### 7. Polish
+
+A whole-app pass against the checklist, the e2e flows still missing, `docs.html` and a version bump (per AGENTS.md).
 
 ## Open questions
 
 Add questions found during a chunk here, with the chunk number.
 
-- (1) An unreadable progression isn't saved: the mockup keeps the text as a draft, shows the parse error inline, and the section keeps playing its last good progression. Confirm this as the rule for every field whose text can be invalid.
-- (1) Where is a song's default meter edited? The play view shows it read-only; decisions list only tempo, swing and voicing as composer pills.
-- (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 8)
-- (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 2 or 8)
-- (1) The section editor's "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Keep it? (chunk 8)
-- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 8)
-- (1) Backing section-card override pickers still read "Song default" without the value; the composer's Section settings now use "Song default (_value_)". (chunk 2)
-- (1) 🎛 Instruments isn't in the checklist's icon list. (chunk 5)
+- (1) An unreadable progression isn't saved: the mockup keeps the text as a draft, shows the parse error inline, and the section keeps playing its last good progression. Confirm this as the rule for every field whose text can be invalid. (chunk 4)
+- (1) Where is a song's default meter edited? (chunk 6)
+- (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 6)
+- (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
+- (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Direction A's groove presets may replace it. (chunks 4 and 6)
+- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
+- (2) A section jump and a chord jump share one slot (`Transport.jump`): tapping a chord after queuing a section replaces the section jump. Keep, or let both stand?
+- (2) An unreadable saved library is backed up and logged, and the app starts fresh. Should the user be told? (chunk 3)
+- (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
+- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles?
+- (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).

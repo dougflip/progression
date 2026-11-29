@@ -1,13 +1,13 @@
 # Progression v2 — Milestones
 
-Engine first. Build only the UI needed to **see and hear** the engine; songs come from hand-written fixtures (written by agents or by hand), not editing screens. Editing UI comes last, once the engine is full-featured. The mockup (`mockup.html`) stays the UI spec.
+Engine first. Build only the UI needed to **see and hear** the engine; songs come from hand-written fixtures (written by agents or by hand), not editing screens. Editing UI comes last, once the engine is full-featured. The UI is built screen by screen as working React (`m8-plan.md`); `mockup.html` is frozen as a reference.
 
 Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 ## Status
 
 - **Done (merged):** 1 Foundation (#55), 2 Pure core (#56), 3 Engine + bench (#57), 4 Engine complete (#59), 5 Sound (#60), 6 Looper (#61), 7 Agent skill (#62; plus the `crunch-v1` patch, #63).
-- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md`.
+- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md` (chunks 1–2 done).
 - Update this section when a milestone merges.
 
 ## Ground rules (every milestone)
@@ -111,11 +111,13 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 ## 8. UI
 
-**Goal:** the app from the mockup, on top of a finished engine.
+**Goal:** the app, built screen by screen on the finished engine, in direction A ("Stage & Studio", `explore/a-stage.html`). One chunk per PR, each tuned on a phone before the next: `m8-plan.md` has the chunks, briefs and consistency checklist.
 
-- Play view (home), Mix, Share.
-- Library: Scratch, starters, import, shared links, autosave.
-- Backing-track editing, including a sound picker (track and per-section `instruments`, built-ins only; not in the mockup yet); then the composer (song overview, section editor, Regenerate, instruments).
+- Skeleton + the stage (play view, ⚙ drawer: practice, mix, app).
+- Library, links, import, Share.
+- Studio: backing-track editing (sounds, grooves, numeral keypad).
+- Loops.
+- Composer.
 
-**Tests:** component tests for the editing screens; e2e tests for the main flows (v1's Playwright setup).
-**You'll check:** the mockup's flows on phone and laptop.
+**Tests:** component tests per screen; e2e tests for each chunk's flows (v1's Playwright setup).
+**You'll check:** each chunk on phone and laptop before the next starts.

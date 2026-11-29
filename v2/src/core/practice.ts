@@ -48,3 +48,14 @@ export function withCycle(
       return { ...base, cycle: { kind, keys: [...customKeys] as NonEmpty<KeyName> } };
   }
 }
+
+/**
+ * A custom cycle's keys after tapping `key`: added at the end (keys play in tap
+ * order), or removed if it's there. The last key can't be removed (a custom cycle
+ * needs one), so the list is returned unchanged.
+ */
+export function toggleKey(keys: readonly KeyName[], key: KeyName): NonEmpty<KeyName> {
+  if (!keys.includes(key)) return [...keys, key] as KeyName[] as NonEmpty<KeyName>;
+  const rest = keys.filter((k) => k !== key);
+  return (rest.length ? rest : [...keys]) as NonEmpty<KeyName>;
+}

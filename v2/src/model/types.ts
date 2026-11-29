@@ -35,3 +35,13 @@ export function deepFreeze<T>(value: T): T {
 export const freezeInDev: <T>(value: T) => T =
   // `import.meta.env` only exists under Vite; plain Node scripts (e.g. the agent tool) skip freezing.
   import.meta.env?.DEV ? deepFreeze : (v) => v;
+
+/**
+ * A random id (32 hex characters). `crypto.randomUUID` only exists on secure
+ * origins (https, localhost), so a phone on the dev server's LAN address would
+ * fail; `getRandomValues` works everywhere.
+ */
+export function randomId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}

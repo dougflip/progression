@@ -122,14 +122,36 @@ export interface PlayerView {
   /** KEY scrubber: every lap's key, and the current lap. */
   keys: NonEmpty<KeyName>;
   lap: number;
-  /** SONG scrubber: the arrangement, and the current entry (undefined while looping one section). */
-  arrangement: { arrIdx: number; sectionId: SectionId; name: string }[];
+  /** SONG road: the arrangement, and the current entry (undefined while looping one section). */
+  arrangement: {
+    arrIdx: number;
+    sectionId: SectionId;
+    name: string;
+    bars: number;
+    color: number;
+  }[];
   arrIdx: number | undefined;
-  section: { id: SectionId; name: string; bars: number; bar: number };
+  section: { id: SectionId; name: string; bars: number; bar: number; color: number };
   settings: SectionSettings;
   meter: R<Meter>;
   barLength: number;
   chips: ChipView[];
+}
+
+/** How many section colours the UI has (`--sec-0` …). */
+export const SECTION_COLORS = 6;
+
+/**
+ * A section's colour: its place in the doc's section list, so it's the same wherever the
+ * section appears and stays put when the arrangement changes. Not stored.
+ */
+export function sectionColor(song: R<Song>, sectionId: SectionId): number {
+  return (
+    Math.max(
+      0,
+      song.sections.findIndex((s) => s.id === sectionId),
+    ) % SECTION_COLORS
+  );
 }
 
 /** Everything the player header, scrubbers and chips show at a position. */
@@ -155,13 +177,18 @@ export function playerView(
     key,
     keys: [...keys] as NonEmpty<KeyName>,
     lap: at.lap % keys.length,
-    arrangement: song.arrangement.map((id, arrIdx) => ({
-      arrIdx,
-      sectionId: id,
-      name: findSection(song, id).name,
-    })),
+    arrangement: song.arrangement.map((id, arrIdx) => {
+      const s = findSection(song, id);
+      return { arrIdx, sectionId: id, name: s.name, bars: s.bars, color: sectionColor(song, id) };
+    }),
     arrIdx: scope.kind === "arrangement" ? at.arrIdx : undefined,
-    section: { id: section.id, name: section.name, bars: section.bars, bar: at.bar },
+    section: {
+      id: section.id,
+      name: section.name,
+      bars: section.bars,
+      bar: at.bar,
+      color: sectionColor(song, section.id),
+    },
     settings: sectionSettings(doc, sectionId),
     meter,
     barLength: length,

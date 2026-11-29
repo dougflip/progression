@@ -62,3 +62,32 @@ export function positionText(transport: Transport, view: PlayerView): string {
       return transport.cue ? `Starts at · ${where}` : "Stopped";
   }
 }
+
+/**
+ * How much of each SONG road segment is filled (0–1): entries before the current one
+ * are full, later ones empty, and the current one fills bar by bar (and beat by beat
+ * while playing). Nothing is filled while stopped without a cue.
+ */
+export function roadFill(
+  transport: Transport,
+  view: PlayerView,
+  beat: number | undefined,
+): number[] {
+  const current = view.arrIdx;
+  const showing = transport.status !== "stopped" || transport.cue !== undefined;
+  return view.arrangement.map((e) => {
+    if (!showing || current === undefined) return 0;
+    if (e.arrIdx < current) return 1;
+    if (e.arrIdx > current) return 0;
+    const inBar =
+      transport.status === "playing" && beat !== undefined
+        ? (beat + 1) / view.meter.beatsPerBar
+        : 0;
+    return Math.min(1, (view.section.bar + inBar) / view.section.bars);
+  });
+}
+
+/** Columns a chord tile spans on the stage's 4-column grid: one per bar, 1–4. */
+export function tileSpan(chip: ChipView, barLength: number): number {
+  return Math.min(4, Math.max(1, Math.round(chip.duration / barLength)));
+}

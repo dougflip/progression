@@ -20,7 +20,7 @@ import * as Tone from "tone";
 import { nextTakeName, recordAvailability, sectionTakes, takeShape } from "../core/looper";
 import type { EngineEvent, EngineSource, PlayScope, Position, Transport } from "../model/runtime";
 import type { ItemId, LoopTake, SectionId, TakeId } from "../model/schema";
-import { assertNever } from "../model/types";
+import { assertNever, randomId } from "../model/types";
 import type { LoopStore, StoreError } from "../storage/loopStore";
 
 export type LooperState =
@@ -100,7 +100,7 @@ export function makeLooper(deps: {
   let state: LooperState = { kind: "idle" };
   /** The current attempt; a newer one (or cancel) makes older callbacks no-ops. */
   let attempt: { mic: Mic; startedAt: number; finish?: () => void } | undefined;
-  const newId = deps.newId ?? (() => crypto.randomUUID());
+  const newId = deps.newId ?? randomId;
 
   const currentState = (): LooperState => state;
   const emit = (e: LooperEvent) => listeners.forEach((l) => l(e));
