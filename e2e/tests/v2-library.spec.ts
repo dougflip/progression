@@ -176,8 +176,11 @@ test("v2 library - share from one browser, open in another: same song and practi
   const b = await other.newPage();
   await b.goto(url);
   await expect(b.locator(".s-title")).toContainText("12-bar blues");
-  await expect(b.locator(".keyrow")).toContainText("Eb");
+  // A 5ths cycle spells lap keys with sharps (Eb shows as D#), so compare with
+  // the sender rather than a literal name.
+  await expect(b.locator(".keyrow")).toHaveText(await a.locator(".keyrow").innerText());
   await expect(b.locator(".keystrip button")).toHaveCount(12);
+  await expect(b.locator(".keystrip")).toHaveText(await a.locator(".keystrip").innerText());
   await expect(b.locator(".tile")).toHaveCount(await a.locator(".tile").count());
   await other.close();
   await a.close();
