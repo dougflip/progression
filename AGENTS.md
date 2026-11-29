@@ -11,7 +11,7 @@ ARCHITECTURE.md describes v1. For any v2 work, first read (in order):
 3. `docs-internal/v2/milestones.md`: the build plan and ground rules
 4. For M8 (UI) work: `docs-internal/v2/m8-plan.md`: the chunks, their briefs and the UI consistency checklist
 
-`docs-internal/v2/mockup.html` is the UI spec (open it in a browser). Keep v2 docs concise and rewrite them to reflect current understanding rather than appending history.
+UI look and layout: `docs-internal/v2/explore/a-stage.html` (direction A). `docs-internal/v2/mockup.html` is frozen: a reference for flows the sketch doesn't draw; built screens are their own spec. Keep v2 docs concise and rewrite them to reflect current understanding rather than appending history.
 
 ## Before Code Commits
 

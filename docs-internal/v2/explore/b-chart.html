@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Direction B · Chart</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      :root {
+        --paper: #f4f1ea;
+        --ink: #1d1b18;
+        --ink-2: #5d5850;
+        --ink-3: #9a948a;
+        --rule: #d9d3c7;
+        --hl: #ffcf5c;
+      }
+      .device {
+        background: var(--paper) !important;
+        color: var(--ink);
+      }
+      .muted {
+        color: var(--ink-3);
+      }
+      .wrap {
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      /* now band */
+      .band {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 0.9rem 1.1rem 0.8rem;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: end;
+        gap: 1rem;
+      }
+      .band .now {
+        font-size: 4.6rem;
+        font-weight: 800;
+        line-height: 0.9;
+        letter-spacing: -0.03em;
+        color: var(--hl);
+      }
+      .band .num {
+        font-size: 1rem;
+        color: #c9c3b8;
+      }
+      .band .where {
+        font-size: 0.85rem;
+        color: #c9c3b8;
+        line-height: 1.5;
+      }
+      .band .where b {
+        color: var(--paper);
+        font-size: 1rem;
+      }
+      .band .nx {
+        text-align: right;
+        font-size: 0.8rem;
+        color: #c9c3b8;
+      }
+      .band .nx b {
+        display: block;
+        font-size: 2rem;
+        color: var(--paper);
+      }
+      .beats {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .beats i {
+        height: 4px;
+        border-radius: 2px;
+        background: #3a3733;
+      }
+      .beats i.on {
+        background: var(--hl);
+      }
+      body[data-frame="laptop"] .band {
+        padding: 1.2rem 3rem 1rem;
+      }
+      body[data-frame="laptop"] .band .now {
+        font-size: 7rem;
+      }
+
+      /* chart */
+      .chart {
+        flex: 1;
+        padding: 1rem 1.1rem 1.5rem;
+      }
+      body[data-frame="laptop"] .chart {
+        padding: 1.5rem 3rem;
+        max-width: 1100px;
+      }
+      .head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.4rem;
+      }
+      .head h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 1.7rem;
+        margin: 0;
+      }
+      .head .meta {
+        font-size: 0.82rem;
+        color: var(--ink-2);
+      }
+      .sec {
+        margin-top: 1.1rem;
+      }
+      .sec-lbl {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.35rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .mark {
+        width: 1.6rem;
+        height: 1.6rem;
+        border: 2px solid var(--ink);
+        display: inline-grid;
+        place-items: center;
+        font-family: Georgia, serif;
+        font-weight: 700;
+      }
+      .sec-lbl .x {
+        font-weight: 400;
+        color: var(--ink-2);
+      }
+      .sec-lbl .pass {
+        font-size: 0.72rem;
+        font-weight: 600;
+        background: var(--ink);
+        color: var(--hl);
+        border-radius: 999px;
+        padding: 0.05rem 0.45rem;
+      }
+      .sec-lbl .tag {
+        font-size: 0.72rem;
+        font-weight: 600;
+        border: 1px solid var(--ink-3);
+        color: var(--ink-2);
+        border-radius: 999px;
+        padding: 0.05rem 0.45rem;
+      }
+      .sec-lbl .tag.o {
+        border-color: #c47a00;
+        color: #a45f00;
+      }
+      .bars {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border-left: 2px solid var(--ink);
+      }
+      body[data-frame="laptop"] .bars {
+        grid-template-columns: repeat(8, 1fr);
+      }
+      .bar {
+        position: relative;
+        border-right: 1px solid var(--ink);
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+        height: 4.2rem;
+        padding: 0.35rem 0.45rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+      .bar .c {
+        font-size: 1.45rem;
+        font-weight: 700;
+        font-family: Georgia, serif;
+      }
+      .bar .n {
+        font-size: 0.7rem;
+        color: var(--ink-3);
+      }
+      .bar.cont .c {
+        color: var(--ink-3);
+        font-weight: 400;
+      }
+      .bar.cur {
+        background: var(--hl);
+      }
+      .bar.cur .n {
+        color: var(--ink-2);
+      }
+      .bar .prog {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--ink);
+      }
+      .bar.q {
+        outline: 2px dashed #c47a00;
+        outline-offset: -3px;
+      }
+      .bar.sel {
+        outline: 3px solid var(--ink);
+        outline-offset: -3px;
+        background: #fff;
+      }
+      .bar.add {
+        border-right: 1px dashed var(--ink-3);
+        color: var(--ink-3);
+        font-size: 1.4rem;
+        align-items: center;
+        justify-content: center;
+      }
+      .bar.empty {
+        border-right: 0;
+        border-top-color: transparent;
+        border-bottom-color: transparent;
+        cursor: default;
+      }
+      .final {
+        border-right: 4px double var(--ink) !important;
+      }
+
+      /* bottom transport */
+      .tbar {
+        position: sticky;
+        bottom: 0;
+        background: var(--paper);
+        border-top: 1px solid var(--rule);
+        padding: 0.6rem 1rem 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .tb {
+        height: 2.6rem;
+        min-width: 2.6rem;
+        border-radius: 0.6rem;
+        border: 1px solid var(--rule);
+        background: #fff;
+        padding: 0 0.6rem;
+        cursor: pointer;
+        font-size: 0.85rem;
+        color: var(--ink);
+      }
+      .tb.on {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .tb.mut {
+        opacity: 0.4;
+        text-decoration: line-through;
+      }
+      .play {
+        width: 3.6rem;
+        height: 3.6rem;
+        border-radius: 50%;
+        border: 0;
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 1.3rem;
+        cursor: pointer;
+      }
+      .sp {
+        flex: 1;
+      }
+
+      /* edit mode */
+      .ebar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--paper);
+        border-bottom: 1px solid var(--rule);
+        padding: 0.6rem 1rem;
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .ebar .np {
+        flex: 1;
+        font-size: 0.82rem;
+        color: var(--ink-2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ebar .np b {
+        font-size: 1.1rem;
+        color: var(--ink);
+        background: var(--hl);
+        padding: 0 0.3rem;
+        border-radius: 0.2rem;
+      }
+      .settings-row {
+        display: flex;
+        gap: 0.3rem;
+        flex-wrap: wrap;
+        margin: 0.4rem 0 0.2rem;
+      }
+      .pill {
+        border: 1px solid var(--rule);
+        background: #fff;
+        border-radius: 999px;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.8rem;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .pill.o {
+        border-color: #c47a00;
+        color: #a45f00;
+      }
+      .road {
+        display: flex;
+        gap: 0.3rem;
+        flex-wrap: wrap;
+        align-items: center;
+        margin: 0.8rem 0 0.2rem;
+        font-size: 0.85rem;
+      }
+      .road .m {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      .road .mark {
+        width: 1.35rem;
+        height: 1.35rem;
+        font-size: 0.8rem;
+      }
+      .pop {
+        position: relative;
+        margin: 0.4rem 0 0.2rem;
+        background: #fff;
+        border: 2px solid var(--ink);
+        border-radius: 0.8rem;
+        padding: 0.6rem;
+        box-shadow: 0 10px 30px #0002;
+      }
+      .pop .row {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.25rem;
+        margin-bottom: 0.25rem;
+      }
+      .pop button {
+        height: 2.5rem;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        border-radius: 0.4rem;
+        font-family: Georgia, serif;
+        font-weight: 700;
+        font-size: 0.95rem;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .pop button small {
+        display: block;
+        font-family: system-ui;
+        font-size: 0.6rem;
+        font-weight: 400;
+        color: var(--ink-3);
+      }
+      .pop button.on {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .pop button.on small {
+        color: #c9c3b8;
+      }
+      .pop .q button {
+        font-family: system-ui;
+        font-size: 0.8rem;
+        height: 2.1rem;
+      }
+      /* parts under a line (composer) */
+      .parts {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border-left: 2px solid var(--ink);
+        background: #fff;
+      }
+      body[data-frame="laptop"] .parts {
+        grid-template-columns: repeat(8, 1fr);
+      }
+      .pbar {
+        border-right: 1px solid var(--ink);
+        border-bottom: 1px solid var(--rule);
+        padding: 0.2rem 0.15rem;
+      }
+      .pl {
+        display: grid;
+        grid-template-columns: repeat(16, 1fr);
+        gap: 1px;
+        height: 0.8rem;
+        margin: 2px 0;
+      }
+      .pl i {
+        background: #ece7dd;
+        border-radius: 1px;
+      }
+      .pl i.h {
+        background: var(--ink);
+      }
+      .pl i.b {
+        background: #b98a4a;
+      }
+      .plab {
+        display: grid;
+        grid-template-columns: 3.2rem 1fr;
+        font-size: 0.62rem;
+        color: var(--ink-3);
+        align-items: center;
+      }
+      .note {
+        color: #8a8a8a;
+      }
+    </style>
+  </head>
+  <body data-states="play:Playing,create:Creating (backing),section:Creating (parts)">
+    <div class="device">
+      <div class="screen" data-view="play"><div class="wrap" id="play"></div></div>
+      <div class="screen" data-view="create"><div class="wrap" id="create"></div></div>
+      <div class="screen" data-view="section"><div class="wrap" id="section"></div></div>
+    </div>
+
+    <div class="note">
+      <h3>Idea</h3>
+      The song <i>is</i> a chord chart: what a musician already reads. While playing, a dark band
+      holds the chord that's sounding (huge), the next one and the beat. The chart below shows the
+      whole song with the current bar lit, so "where am I / what's coming" is always one glance.
+      Repeats show as rehearsal marks with ×2 and a pass counter.
+      <h3>Creating</h3>
+      The same chart, with bars you tap to fill from a keypad (each degree shows its chord name in
+      the current key). Section changes (style, tempo, sound) are tags on the section's label line.
+      In the composer, a section opens its <b>parts</b> under each line of bars, lined up with the
+      bars above, so drums and bass are edited where the chords are.
+      <h3>Trade-offs</h3>
+      Sub-bar chord changes and odd meters need a split-bar notation. A chart is great for 4-bar
+      phrases, busier for long sections. The parts view is small on a phone (zoom per bar).
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+      initReview("B · Chart");
+      const MARK = { verse: "A", chorus: "B", bridge: "C" };
+      // The arrangement, with consecutive repeats folded: [{ id, from, times }].
+      const groups = [];
+      SONG.arrangement.forEach((id, i) => {
+        const g = groups[groups.length - 1];
+        if (g && g.id === id) g.times++;
+        else groups.push({ id, from: i, times: 1 });
+      });
+      const barCells = (id, s, opts = {}) => {
+        const sec = SONG.sections[id];
+        const out = [];
+        sec.chords.forEach((c, ci) => {
+          for (let b = 0; b < c[2]; b++) {
+            const cur =
+              s && s.bar.id === id && s.bar.chordIdx === ci && s.bar.barInChord === b && opts.live;
+            const sel = opts.sel && opts.sel[0] === ci && b === 0;
+            out.push(`<div class="bar ${b ? "cont" : ""} ${cur ? "cur" : ""} ${sel ? "sel" : ""}">
+              <span class="c">${b ? "%" : c[1]}</span><span class="n">${b ? "" : c[0]}</span>
+              ${cur ? `<span class="prog" style="width:${((s.beat + 1) / 4) * 100}%"></span>` : ""}</div>`);
+          }
+        });
+        return out;
+      };
+      const tags = (sec) =>
+        [
+          sec.style ? `<span class="tag o">🥁 busy</span>` : "",
+          sec.tempo ? `<span class="tag o">♩ ${sec.tempo}</span>` : "",
+        ].join("");
+
+      function play(s) {
+        const chart = groups
+          .map((g) => {
+            const sec = SONG.sections[g.id];
+            const here = s.bar.arrIdx >= g.from && s.bar.arrIdx < g.from + g.times;
+            const cells = barCells(g.id, s, { live: here });
+            cells[cells.length - 1] = cells[cells.length - 1].replace(
+              'class="bar',
+              'class="bar final',
+            );
+            return `<div class="sec">
+              <div class="sec-lbl"><span class="mark">${MARK[g.id]}</span>${sec.name}${g.times > 1 ? `<span class="x">×${g.times}</span>` : ""}
+                ${here && g.times > 1 ? `<span class="pass">pass ${s.bar.arrIdx - g.from + 1}/${g.times}</span>` : ""}${tags(sec)}</div>
+              <div class="bars">${cells.join("")}</div></div>`;
+          })
+          .join("");
+        return `
+          <div class="band">
+            <div><div class="num">${s.chord[0]}</div><div class="now">${s.chord[1]}</div></div>
+            <div class="where"><b>${s.section.name}</b> · bar ${s.bar.barInSection + 1}/${sectionBars(s.bar.id)}<br>Key C · ♩ ${s.section.tempo || SONG.tempo}</div>
+            <div class="nx">next<b>${s.next[1]}</b>${s.nextSection ? "→ " + s.nextSection.name : ""}</div>
+            <div class="beats">${[0, 1, 2, 3].map((b) => `<i class="${b <= s.beat ? "on" : ""}"></i>`).join("")}</div>
+          </div>
+          <div class="chart">
+            <div class="head"><h1>${SONG.title}</h1><span class="meta">Rock · simple · ♩ 100 · 4/4 · Key C</span></div>
+            ${chart}
+          </div>
+          <div class="tbar">
+            <button class="tb">📚</button>
+            <button class="tb on" title="Cycle keys">🔁 4ths</button>
+            <button class="tb">⏭ Auto</button>
+            <span class="sp"></span>
+            <button class="play" onclick="Clock.toggle()">${s.playing ? "❚❚" : "▶"}</button>
+            <span class="sp"></span>
+            <button class="tb">🎹</button><button class="tb">🎸</button><button class="tb mut">🥁</button>
+            <button class="tb">✎</button>
+          </div>`;
+      }
+
+      const ebar = (s, label) => `
+        <div class="ebar">
+          <button class="play" style="width:2.6rem;height:2.6rem;font-size:.9rem" onclick="Clock.toggle()">${s.playing ? "❚❚" : "▶"}</button>
+          <div class="np"><b>${s.chord[1]}</b> ${label}</div>
+          <button class="tb on">Done</button>
+        </div>`;
+      const keypad = `
+        <div class="pop">
+          <div class="row">${[
+            ["I", "C"],
+            ["ii", "Dm"],
+            ["iii", "Em"],
+            ["IV", "F"],
+            ["V", "G"],
+            ["vi", "Am"],
+            ["vii°", "B°"],
+          ]
+            .map(
+              ([n, c]) =>
+                `<button class="${n === "iii" ? "on" : ""}">${c}<small>${n}</small></button>`,
+            )
+            .join("")}</div>
+          <div class="row q">${["maj", "m", "7", "maj7", "m7", "sus4", "°"].map((q) => `<button class="${q === "m" ? "on" : ""}">${q}</button>`).join("")}</div>
+          <div class="row q">${["♭", "♯", "/bass", "split bar", "hold →", "%", "⌫"].map((q) => `<button>${q}</button>`).join("")}</div>
+        </div>`;
+
+      function create(s) {
+        const secs = Object.entries(SONG.sections)
+          .map(([id, sec]) => {
+            const cells = barCells(id, s, { live: true, sel: id === "chorus" ? [3] : null });
+            cells.push(`<div class="bar add">+</div>`);
+            const line = id === "chorus" ? 4 : null;
+            let bars = `<div class="bars">${cells.join("")}</div>`;
+            if (line) {
+              bars = `<div class="bars">${cells.slice(0, line).join("")}</div>${keypad}<div class="bars">${cells.slice(line).join("")}</div>`;
+            }
+            return `<div class="sec">
+              <div class="sec-lbl"><span class="mark">${MARK[id]}</span>${sec.name}${tags(sec)}<span class="tag">+ change</span></div>${bars}</div>`;
+          })
+          .join("");
+        return `${ebar(s, s.section.name + " · tap any bar to change it")}
+          <div class="chart">
+            <div class="head"><h1 contenteditable>${SONG.title}</h1></div>
+            <div class="settings-row">
+              <button class="pill">Key C</button><button class="pill">♩ 100</button><button class="pill">⭐ Rock</button>
+              <button class="pill">🥁 Simple</button><button class="pill">🎸 Simple</button><button class="pill">🎵 Lead/loop</button><button class="pill">🎹 Pad</button>
+            </div>
+            <div class="road">Order:
+              ${groups.map((g) => `<span class="m"><span class="mark">${MARK[g.id]}</span>${g.times > 1 ? "×" + g.times : ""}</span>`).join("→")}
+              <button class="pill">edit</button></div>
+            ${secs}
+            <div style="margin-top:1rem;display:flex;gap:.4rem"><button class="pill">+ Section</button><button class="pill">Open in composer →</button></div>
+          </div>`;
+      }
+
+      function section(s) {
+        const id = "chorus";
+        const sec = SONG.sections[id];
+        const cells = barCells(id, s, { live: true });
+        const pbar = () => `<div class="pbar">
+            <div class="pl">${[..."x.....x.x...x.x."].map((c) => `<i class="${c === "x" ? "h" : ""}"></i>`).join("")}</div>
+            <div class="pl">${[..."....x.......x..."].map((c) => `<i class="${c === "x" ? "h" : ""}"></i>`).join("")}</div>
+            <div class="pl">${[..."x.x.x.x.x.x.x.x."].map((c) => `<i class="${c === "x" ? "h" : ""}"></i>`).join("")}</div>
+            <div class="pl">${[..."R.....R.R...5..."].map((c) => `<i class="${c !== "." ? "b" : ""}"></i>`).join("")}</div></div>`;
+        const lines = [];
+        for (let i = 0; i < cells.length; i += 4) {
+          lines.push(
+            `<div class="bars">${cells.slice(i, i + 4).join("")}</div><div class="parts">${cells
+              .slice(i, i + 4)
+              .map(pbar)
+              .join("")}</div>`,
+          );
+        }
+        return `${ebar(s, "Chorus (looping) · parts open")}
+          <div class="chart">
+            <div class="sec-lbl" style="margin-top:.4rem"><span class="mark">B</span>Chorus <span class="tag o">🥁 busy</span><span class="tag">9 bars · 4/4</span><span class="tag">↻ Regenerate</span></div>
+            <div class="plab" style="margin:.4rem 0"><span>rows:</span><span>kick · snare · hat · bass (R 3 5) — tap a row in a bar to zoom in</span></div>
+            ${lines.join("")}
+            <div class="sec-lbl" style="margin-top:1rem">🎙 Loops · Take 1 (4 bars) <span class="tag">record</span></div>
+          </div>`;
+      }
+
+      Clock.on((s) => {
+        document.getElementById("play").innerHTML = play(s);
+        document.getElementById("create").innerHTML = create(s);
+        document.getElementById("section").innerHTML = section(s);
+      });
+    </script>
+  </body>
+</html>

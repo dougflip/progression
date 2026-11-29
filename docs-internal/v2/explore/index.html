@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Progression v2 · Design directions</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 2.5rem 1.2rem 4rem;
+        line-height: 1.55;
+      }
+      h1 {
+        margin: 0 0 0.4rem;
+      }
+      p {
+        color: var(--text-2);
+      }
+      .dirs {
+        display: grid;
+        gap: 1rem;
+        margin-top: 1.8rem;
+      }
+      a.dir {
+        display: block;
+        padding: 1.1rem 1.2rem;
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+        background: var(--surface);
+        color: inherit;
+        text-decoration: none;
+      }
+      a.dir:hover {
+        border-color: var(--text-3);
+      }
+      a.dir b {
+        font-size: 1.15rem;
+      }
+      a.dir p {
+        margin: 0.35rem 0 0;
+        font-size: 0.92rem;
+      }
+      .tag {
+        font-size: 0.75rem;
+        color: var(--text-3);
+        margin-left: 0.4rem;
+      }
+      ul {
+        color: var(--text-2);
+        padding-left: 1.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Design directions</h1>
+      <p>
+        Three different takes on the v2 app, built from the feature set rather than the current
+        mockup. They're sketches: nothing makes sound, and most controls don't do anything. A silent
+        clock runs at the song's tempo so you can see what playback looks like. Each page has state
+        tabs (playing, creating) and a phone/laptop switch in its top bar.
+      </p>
+      <p>
+        All three keep two goals: <b>what is playing</b> is front and centre during playback, and
+        <b>creating</b> gets a screen built for creating.
+      </p>
+      <div class="dirs">
+        <a class="dir" href="a-stage.html"
+          ><b>A · Stage & Studio</b><span class="tag">two rooms</span>
+          <p>
+            Playing is a stage: one huge chord, the next one, the beat, a road strip of the song.
+            Creating is a studio: chord tiles, a numeral keypad, the song order as a road map, and a
+            mini player on top.
+          </p></a
+        >
+        <a class="dir" href="b-chart.html"
+          ><b>B · Chart</b><span class="tag">a lead sheet</span>
+          <p>
+            The song is a chord chart of bars. A dark band shows the current and next chord; the
+            chart lights the bar you're on. You create by tapping bars; composer parts open under
+            each line of bars.
+          </p></a
+        >
+        <a class="dir" href="c-tracks.html"
+          ><b>C · Tracks</b><span class="tag">one canvas, two zooms</span>
+          <p>
+            Playing zooms in: the song flows past a fixed playhead so you see what's coming.
+            Creating zooms out to lanes (song, chords, drums, bass, loops). Backing tracks have
+            locked parts; "Unlock parts" replaces a separate composer.
+          </p></a
+        >
+      </div>
+      <h3 style="margin-top: 2.2rem">Shared across all three</h3>
+      <ul>
+        <li>A colour per section, used everywhere it appears.</li>
+        <li>
+          A numeral keypad that shows each chord's name in the current key, instead of typing "vi IV
+          I V".
+        </li>
+        <li>Song order shown as a road map with repeats folded (Verse ×2 → Chorus ×2).</li>
+        <li>
+          Practice, Mix and Loops grouped as "while you play" controls, away from song settings.
+        </li>
+      </ul>
+      <p>
+        Mix and match is fine: e.g. A's stage with C's editor, or B's chart as a view inside A's
+        studio.
+      </p>
+    </main>
+  </body>
+</html>
