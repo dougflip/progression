@@ -43,6 +43,7 @@ Background and goals: `version-2.md`.
 - **Edit** holds everything else. Backing: sections, overrides, arrangement, "Open in composer". Composer: song overview (instruments, sections, arrangement) → section editor.
   - **Done** returns to the play view. Pills live only on the play view (no duplicate controls).
 - The action bar (Mix, transport, SONG/KEY scrubbers, Share) is on every screen; playback continues across navigation.
+- **⚙ Settings** (a sheet) holds every device preference: theme, keep-awake, loop offset, silence while recording, plus sound credits. The Loops sheet also shows the two looper prefs.
 - "Open in composer" and "New song" open the new song item on its song overview.
 
 ## Player UI
@@ -136,6 +137,8 @@ Background and goals: `version-2.md`.
 - A take records what the section was (`recorded`: key, tempo, meter). Later changes are shown as warnings; the take still plays, unstretched.
 - Recording (v1's flow): arming loops the section; the recording runs one pass from its bar 1 (it starts at arming, so bar 1 is always inside it). Optional "silence while recording" for no headphones. Pause or stop cancels.
 - The loop offset (mic and output latency) is one device setting, adjusted by ear (v1 found ~50 ms on a laptop, ~350 ms on a phone). Takes keep their untrimmed recording, so a new offset re-trims every take without re-recording.
+- **UI: one Loops sheet** (🎙), the same in both modes: record, the takes, loop offset and "silence while recording" for the section shown in the player. Opened from the play view, and from the composer's section editor. Backing tracks have no other looper UI.
+- Copying an item ("Open in composer", Duplicate) copies its take audio under new take ids, so each item owns its audio and deleting one never silences the other.
 - **Storage**: IndexedDB `progression-v2`, store `loopAudio` (key = take id, indexed by owning item). Versioned upgrades, append only; recorded audio is never wiped. The audio is saved before the take is added to the doc, so a doc never names audio that failed to save. Deleting a take removes it from the doc, then its audio; deleting an item deletes its audio; a sweep at startup removes audio no saved doc references. The app asks for persistent storage.
 - **Errors never stop playback.** A take with no audio on this device (`missing`) or that failed to load (`failed`) is silent and reported once per play session; the UI marks it and offers delete. Recording failures (mic denied or missing, unsupported, empty recording, save failed incl. a full disk) are typed; the looper returns to idle and nothing is added.
 - Audio never goes in the song data or the URL. Shared links drop takes (`withoutTakes`).
