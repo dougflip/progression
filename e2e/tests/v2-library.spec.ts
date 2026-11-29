@@ -180,7 +180,9 @@ test("v2 library - share from one browser, open in another: same song and practi
   // the sender rather than a literal name.
   await expect(b.locator(".keyrow")).toHaveText(await a.locator(".keyrow").innerText());
   await expect(b.locator(".keystrip button")).toHaveCount(12);
-  await expect(b.locator(".keystrip")).toHaveText(await a.locator(".keystrip").innerText());
+  await expect(b.locator(".keystrip button")).toHaveText(
+    await a.locator(".keystrip button").allTextContents(),
+  );
   await expect(b.locator(".tile")).toHaveCount(await a.locator(".tile").count());
   await other.close();
   await a.close();
