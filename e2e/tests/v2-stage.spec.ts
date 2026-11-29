@@ -15,7 +15,11 @@ const closeSheet = (page: Page) => page.getByRole("button", { name: "Close" }).c
 
 async function loadStarter(page: Page, title: string) {
   await page.locator(".s-title").click();
-  await page.getByRole("dialog", { name: "Starters" }).getByRole("button", { name: title }).click();
+  await page
+    .getByRole("dialog", { name: "Library" })
+    .getByRole("list", { name: "Starters" })
+    .getByRole("button", { name: title })
+    .click();
   const replace = page.getByRole("button", { name: "Replace" });
   if (await replace.isVisible()) await replace.click();
 }

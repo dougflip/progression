@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Practice } from "../model/schema";
-import { parseKeyList, toggleKey, withCycle } from "./practice";
+import {
+  cycleText,
+  isDefaultPractice,
+  parseKeyList,
+  practiceSummary,
+  toggleKey,
+  withCycle,
+} from "./practice";
 import { DEFAULT_PRACTICE } from "./settings";
 
 describe("parseKeyList", () => {
@@ -43,5 +50,25 @@ describe("toggleKey", () => {
     expect(toggleKey(["A"], "E")).toEqual(["A", "E"]);
     expect(toggleKey(["A", "E", "D"], "E")).toEqual(["A", "D"]);
     expect(toggleKey(["A"], "A")).toEqual(["A"]);
+  });
+});
+
+describe("practice summary", () => {
+  it("says what differs from the default", () => {
+    expect(isDefaultPractice(DEFAULT_PRACTICE)).toBe(true);
+    expect(practiceSummary(DEFAULT_PRACTICE)).toEqual([]);
+    const p: Practice = {
+      cycle: { kind: "custom", keys: ["A", "E", "D"] },
+      advance: "manual",
+      mutes: { ...DEFAULT_PRACTICE.mutes, drums: true, bass: true },
+    };
+    expect(isDefaultPractice(p)).toBe(false);
+    expect(practiceSummary(p)).toEqual([
+      "cycle A E D",
+      "repeat each section",
+      "bass + drums muted",
+    ]);
+    expect(cycleText({ kind: "fourths" })).toBe("4ths");
+    expect(cycleText({ kind: "none" })).toBeUndefined();
   });
 });

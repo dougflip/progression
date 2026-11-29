@@ -1,6 +1,6 @@
 /** Practice editing rules: cycle changes and custom key lists. Pure. */
 
-import { KeyName, type Cycle, type Practice } from "../model/schema";
+import { Channel, KeyName, type Cycle, type Practice } from "../model/schema";
 import type { DeepReadonly, NonEmpty } from "../model/types";
 
 export type KeyListResult = { ok: true; keys: NonEmpty<KeyName> } | { ok: false; error: string };
@@ -58,4 +58,38 @@ export function toggleKey(keys: readonly KeyName[], key: KeyName): NonEmpty<KeyN
   if (!keys.includes(key)) return [...keys, key] as KeyName[] as NonEmpty<KeyName>;
   const rest = keys.filter((k) => k !== key);
   return (rest.length ? rest : [...keys]) as NonEmpty<KeyName>;
+}
+
+/** Whether a practice is the default one (no cycle, Go on, nothing muted). */
+export function isDefaultPractice(practice: DeepReadonly<Practice>): boolean {
+  return (
+    practice.cycle.kind === "none" &&
+    practice.advance === "auto" &&
+    Channel.options.every((ch) => !practice.mutes[ch])
+  );
+}
+
+/** "4ths", "5ths" or the custom keys, e.g. "A E D G". */
+export function cycleText(cycle: DeepReadonly<Cycle>): string | undefined {
+  switch (cycle.kind) {
+    case "none":
+      return undefined;
+    case "fourths":
+      return "4ths";
+    case "fifths":
+      return "5ths";
+    case "custom":
+      return cycle.keys.join(" ");
+  }
+}
+
+/** What a practice changes from the default, in short phrases (empty = defaults). */
+export function practiceSummary(practice: DeepReadonly<Practice>): string[] {
+  const parts: string[] = [];
+  const cycle = cycleText(practice.cycle);
+  if (cycle) parts.push(`cycle ${cycle}`);
+  if (practice.advance === "manual") parts.push("repeat each section");
+  const muted = Channel.options.filter((ch) => practice.mutes[ch]);
+  if (muted.length) parts.push(`${muted.join(" + ")} muted`);
+  return parts;
 }

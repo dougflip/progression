@@ -15,7 +15,7 @@ import { DEFAULT_PRACTICE, effectiveSettings, findSection } from "../core/settin
 import { STYLES } from "../core/styles";
 import { nextPosition } from "../core/transport";
 import { playerView } from "../core/view";
-import { encodeEnvelope, validateEnvelope } from "../model/envelope";
+import { encodeEnvelope, validateEnvelope, wrapDoc } from "../model/envelope";
 import type { EngineSource, Transport } from "../model/runtime";
 import {
   barLength,
@@ -95,14 +95,6 @@ export function checkJson(text: string): Checked {
     return { ok: false, problem: { kind: "notJson", message: (e as Error).message } };
   }
   return checkEnvelope(wrapDoc(input));
-}
-
-/** A bare doc (`kind` at the top) becomes `{ version: 2, doc }`; anything else passes through. */
-export function wrapDoc(input: unknown): unknown {
-  if (typeof input === "object" && input !== null && !Array.isArray(input) && "kind" in input) {
-    return { version: 2, doc: input };
-  }
-  return input;
 }
 
 export function checkEnvelope(input: unknown): Checked {

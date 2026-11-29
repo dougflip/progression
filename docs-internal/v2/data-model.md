@@ -36,13 +36,15 @@ Mixer levels and mutes bypass the loop: `setLevels` / `setMutes` change channel 
 
 **Samples.** ▶ first loads the song's sample sets (`songSampleSets`), waiting up to 1.5 s (`loadingSounds` event; pause or stop cancels). Sets load once per session into a `SampleLibrary` (status: `unloaded | loading | ready | failed`), fetched through the Cache API. Each bar also starts loading any set an edit added.
 
-**Opening in composer.** `generateSong(recipe, styles)` → new saved `LibraryItem` (`origin: "created"`). Nothing links back. Its takes get new ids and a copy of their audio, owned by the new item (Duplicate does the same).
+**Opening in composer.** `generateSong(recipe, styles)` → new saved `LibraryItem` (`origin: "created"`). Nothing links back. Its takes get new ids (`copyTakes`) and a copy of their audio, owned by the new item (`copyTakeAudio`, before the doc is saved). Duplicate and Keep do the same.
 
 **Regenerate.** `regenerateSection(song, sectionId, seed, styles)` → new `Song`. Keeps the section's id, name, overrides and loops; replaces chords, drums and `parts`. The result is 4/4 (a meter override is set or dropped to match), and takes longer than the new section are shortened to fit.
 
 **Showing.** Screens read view functions (`core/view.ts`): `playerView(doc, practice, position, scope, styles)` gives the key, laps, arrangement, section, settings with their source (`song` or `section`), and chips (numeral, name, bars). They take the doc because a generated song can't tell which backing-track settings were overridden.
 
-**Sharing.** `{ version, doc, practice? }` → `encodeEnvelope`. On open: `decodeEnvelope` → `validateEnvelope` → new saved `LibraryItem` (`origin: "shared"`). Imports are the same with `origin: "imported"`.
+**Library.** Pure rules on `LibraryStore` (`storage/library.ts`): `addItem`, `openItem`, `keepScratch`, `deleteItem`, `loadStarter`, `editCurrent`. Audio is handled around them by the app (`app/appLibrary.ts`).
+
+**Sharing.** `shareEnvelope(doc, practice, include)` (takes removed) → `encodeEnvelope` → `…/v2/?s=`. On open: `readLink` (`decodeEnvelope` → `wrapDoc` → `validateEnvelope` → `withoutTakes`) → new saved `LibraryItem` (`origin: "shared"`). Pasted JSON goes through `readImport`, with `origin: "imported"`. Both return a typed `IncomingProblem` instead of throwing.
 
 ## Semantics
 
@@ -94,7 +96,7 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 | ⚙ Practice                        | `Practice.cycle` (custom keys inside it), `Practice.advance`                                                        |
 | ⚙ Mix                             | mute buttons → `Practice.mutes`; sliders → `Mix.levels`; sound names = `soundName(settings.instruments[role])`      |
 | ⚙ App                             | `AppPrefs.theme`, `AppPrefs.keepAwake`; `SOUND_CREDITS`                                                             |
-| Starter list (title ▾)            | starters (the `starter-*` fixtures) → Scratch (`loadStarter`); confirm when Scratch is `edited`                     |
+| Library: starters                 | starters (the `starter-*` fixtures) → Scratch (`loadStarter`); confirm when Scratch is `edited`                     |
 | Song-level settings (studio)      | backing: `BackingTrack.style/drums/bass/voicing/tempo/instruments`; song: `Song.defaults.tempo/swing/voicing`       |
 | Backing edit: sections, overrides | `BackingSection.*` (an override is a present field)                                                                 |
 | Backing edit: arrangement         | `BackingTrack.arrangement`                                                                                          |
@@ -107,9 +109,9 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 | Section editor: regenerate        | `Section.seed`                                                                                                      |
 | Section editor: looping           | `Transport.scope` (`kind: "section"`)                                                                               |
 | Section settings                  | `Section.overrides`                                                                                                 |
-| Library                           | `LibraryStore.items`; name = `doc.title`; badges = `doc.kind`, `origin`, `practice.cycle`                           |
+| Library (title ▾)                 | `savedItems(...)`; name = `doc.title`; badges = `doc.kind`, `origin`, `practice.cycle`; Delete names `docTakeIds`   |
 | Scratch "replace?" confirm        | `LibraryItem.state` (`kind: "scratch"`)                                                                             |
-| Share sheet                       | `ShareEnvelope`; toggle includes `practice`                                                                         |
+| Share sheet (↗)                   | `shareEnvelope(...)`; toggle includes `practice` (default: `!isDefaultPractice`), summary = `practiceSummary`       |
 
 ## Choices made in the model
 

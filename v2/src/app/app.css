@@ -181,6 +181,27 @@ a {
   font-size: 0.85rem;
 }
 
+.banner.info {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.banner .chipbtn {
+  display: block;
+  margin: 0.5rem 0 0 auto;
+  min-height: 36px;
+  color: var(--text);
+}
+.errs {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.72rem;
+  max-height: 9rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 /* Key and tiles start at a fixed place near the top, whatever the section holds. */
 .s-main {
   flex: 1;
@@ -680,6 +701,78 @@ a {
   border: 1px solid var(--danger);
   border-radius: 0.6rem;
   font-size: 0.85rem;
+}
+
+/* ── LIBRARY and SHARE ── */
+.text {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1rem; /* 16 px: phones don't zoom in on focus */
+}
+textarea.text {
+  display: block;
+  resize: vertical;
+  margin: 0.5rem 0;
+}
+.text.code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+}
+.lib-item {
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+}
+.lib-item.on {
+  border-color: var(--now);
+}
+.lib-item .row {
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.lib-acts,
+.lib-keep {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0 0.7rem 0.6rem;
+}
+.lib-acts {
+  justify-content: flex-end;
+}
+.lib-item > .confirm {
+  margin: 0 0.6rem 0.6rem;
+}
+.lib-new {
+  margin-top: 0.2rem;
+}
+.badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  line-height: 1.4rem;
+  color: var(--text-2);
+}
+.share-url {
+  overflow-wrap: anywhere;
+}
+.share-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.warn {
+  color: var(--queued);
 }
 
 /* ── wide screens ── */

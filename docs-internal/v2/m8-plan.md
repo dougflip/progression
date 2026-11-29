@@ -72,7 +72,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | --- | ---------------------------------------------- | ----------- |
 | 1   | Mockup sync                                    | done        |
 | 2   | Skeleton + the stage                           | done        |
-| 3   | Library, links, import, Share                  | not started |
+| 3   | Library, links, import, Share                  | in review   |
 | 4   | Studio: backing-track editing                  | not started |
 | 5   | Loops                                          | not started |
 | 6   | Composer (may split: overview, section editor) | not started |
@@ -119,7 +119,17 @@ The first real app at `/progression/v2/`. Everything later chunks build on, plus
 
 **Out of scope:** the library, links, Share, editing and loops.
 
-### 3. Library, links, import, Share
+### 3. Library, links, import, Share (in review)
+
+**Result.** `?s=` links open in the app (the bench forward is gone). Built:
+
+- `storage/library.ts`: `savedItems`, `openItem`, `addItem`, `keepScratch`, `deleteItem`, `copyTitle`, `cleanTitle`. `storage/share.ts`: `shareEnvelope`, `shareUrl`, `readLink`, `readImport` (typed `IncomingProblem`). `storage/itemAudio.ts`: `copyTakeAudio`. `core/looper.ts`: `copyTakes`. `core/practice.ts`: `isDefaultPractice`, `cycleText`, `practiceSummary`. `core/blank.ts`: `blankSong`. `wrapDoc` moved to `model/envelope.ts`.
+- `app/library/LibrarySheet.tsx` (replaces the starter list), `ShareSheet.tsx` (clipboard and Web Share passed in as `ShareDevice`), `messages.ts` (one switch per outcome type, plus stage notices). `app/appLibrary.ts`: the app's loop store, startup sweep, audio copy and delete.
+- Stage: ↗ in the dock; a one-time notice banner (link opened or unreadable, import, library reset).
+- The bench has its own database (`progression-v2-bench`). The app sweeps at startup; the persistent-storage request waits for chunk 5.
+- Decided here (in `decisions.md`): opening another item stops playback; Keep prefills the name and resets Scratch to the first starter; Duplicate isn't opened; a long link offers Copy JSON.
+
+The brief as written:
 
 Everything about getting songs in and out: the library, links, import and Share. Rules: `decisions.md` → Library and URL state. The frozen `mockup.html` draws the library and Share sheets (flows, confirms, wording). Restyle them in direction A.
 
@@ -200,4 +210,9 @@ Add questions found during a chunk here, with the chunk number.
 - (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
+- (3) Opening another item stops playback. Keep playing into the new item from the next bar instead?
+- (3) Keep resets Scratch to the first starter. Reset to the starter Scratch came from instead (needs a field)?
+- (3) Opening the same link twice adds two items. Notice duplicates (same doc) later?
+- (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
+- (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).

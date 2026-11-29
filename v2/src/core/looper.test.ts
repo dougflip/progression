@@ -9,9 +9,11 @@ import {
   type ShareEnvelope,
   type TakeId,
 } from "../model/schema";
+import { blankSong } from "./blank";
 import {
   addTake,
   alignTake,
+  copyTakes,
   docTakeIds,
   nextTakeName,
   recordAvailability,
@@ -188,3 +190,25 @@ describe("withoutTakes", () => {
     expect(docTakeIds(s.doc)).toEqual(["1"]); // the original keeps them
   });
 });
+
+describe("copyTakes", () => {
+  it("gives every take a new id and lists the audio to copy", () => {
+    const song = Song.parse(blankSongWith2());
+    let n = 0;
+    const { doc, copies } = copyTakes(song, () => tid(`new${++n}`));
+    expect(copies).toEqual([
+      { from: "1", to: "new1" },
+      { from: "2", to: "new2" },
+    ]);
+    expect(docTakeIds(doc)).toEqual(["new1", "new2"]);
+    expect(docTakeIds(song)).toEqual(["1", "2"]);
+  });
+});
+
+function blankSongWith2() {
+  return addTake(
+    addTake(blankSong(), sid("a"), take("1", { bars: 1 })),
+    sid("a"),
+    take("2", { bars: 1 }),
+  );
+}

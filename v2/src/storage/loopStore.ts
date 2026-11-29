@@ -1,6 +1,6 @@
 /**
- * Loop audio on the device: IndexedDB database "progression-v2", store
- * "loopAudio" (key = take id, index on the owning item). Headless: no UI, no
+ * Loop audio on the device: IndexedDB database "progression-v2" (the bench uses
+ * "progression-v2-bench"), store "loopAudio" (key = take id, index on the owning item). Headless: no UI, no
  * Tone. Every call resolves to a result; nothing throws, so callers handle each
  * failure explicitly (a full disk is its own case).
  *
@@ -34,6 +34,8 @@ export interface LoopStore {
 }
 
 export const DB_NAME = "progression-v2";
+/** The bench's own database: its startup sweep must never see the app's takes. */
+export const BENCH_DB_NAME = "progression-v2-bench";
 const STORE = "loopAudio";
 
 /** Version n+1 = UPGRADES[n]. Append only; never edit a shipped upgrade. */
@@ -72,7 +74,10 @@ function complete(tx: IDBTransaction): Promise<void> {
  * Opens the store. The database opens lazily on first use and is reused; if it
  * can't open, every call reports `unavailable`.
  */
-export function openLoopStore(idb: IDBFactory | undefined = globalThis.indexedDB): LoopStore {
+export function openLoopStore(
+  idb: IDBFactory | undefined = globalThis.indexedDB,
+  name: string = DB_NAME,
+): LoopStore {
   let db: Promise<StoreResult<IDBDatabase>> | undefined;
 
   function open(): Promise<StoreResult<IDBDatabase>> {
@@ -81,7 +86,7 @@ export function openLoopStore(idb: IDBFactory | undefined = globalThis.indexedDB
         return resolve(fail({ kind: "unavailable", message: "IndexedDB is not available" }));
       let req: IDBOpenDBRequest;
       try {
-        req = idb.open(DB_NAME, UPGRADES.length);
+        req = idb.open(name, UPGRADES.length);
       } catch (e) {
         return resolve(
           fail({ kind: "unavailable", message: e instanceof Error ? e.message : String(e) }),
