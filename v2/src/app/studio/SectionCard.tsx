@@ -49,6 +49,8 @@ export interface SectionCardProps {
   onRename: (name: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** A song section: open the section editor. */
+  onOpen?: (() => void) | undefined;
 }
 
 type Menu = "closed" | "open" | "rename" | "confirmDelete";
@@ -147,7 +149,7 @@ export function SectionCard(props: SectionCardProps) {
       )}
 
       {card.kind === "song" ? (
-        <SongTokens card={card} sounding={props.sounding} />
+        <SongTokens card={card} sounding={props.sounding} onOpen={props.onOpen} />
       ) : (
         <>
           {props.text === undefined ? (
@@ -354,15 +356,43 @@ export function unsetSettings(card: SectionCardView): SectionChange[] {
   return settings.filter(([, s]) => !own(s)).map(([c]) => c);
 }
 
-/** A song section's chords, shown (the section editor edits them); the sounding one lit. */
+/**
+ * A song section's chords, shown (the section editor edits them); the sounding one lit.
+ * Tapping them opens the editor.
+ */
 function SongTokens(props: {
+  card: Extract<SectionCardView, { kind: "song" }>;
+  sounding: number | undefined;
+  onOpen: (() => void) | undefined;
+}) {
+  const { card } = props;
+  return (
+    <button
+      type="button"
+      className="sec-open"
+      aria-label={`Edit ${card.name}`}
+      disabled={!props.onOpen}
+      onClick={props.onOpen}
+    >
+      {card.tokens.length === 0 ? (
+        <span className="muted">No chords yet. Tap to edit.</span>
+      ) : (
+        <SongTokenList card={card} sounding={props.sounding} />
+      )}
+      <span className="sec-open-go" aria-hidden="true">
+        ✎ Edit ›
+      </span>
+    </button>
+  );
+}
+
+function SongTokenList(props: {
   card: Extract<SectionCardView, { kind: "song" }>;
   sounding: number | undefined;
 }) {
   const { card } = props;
-  if (card.tokens.length === 0) return <p className="muted">No chords yet.</p>;
   return (
-    <div className="tokens" role="group" aria-label={`${card.name} chords`}>
+    <div className="tokens" aria-label={`${card.name} chords`}>
       {card.tokens.map((t, i) => (
         <span
           key={i}

@@ -32,7 +32,9 @@ import {
   type Groove,
 } from "../core/edit";
 import { generateSong, type GroovePart } from "../core/generate";
-import type { TakeCopy } from "../core/looper";
+import { sectionTakes, type TakeCopy } from "../core/looper";
+import { regeneratePart, seedGroove, setSectionBars } from "../core/sectionEdit";
+import { findSection } from "../core/settings";
 import { soundName } from "../core/sounds";
 import { STYLES } from "../core/styles";
 import { meterText, swingText } from "../core/time";
@@ -57,7 +59,9 @@ import type { SectionsProps } from "./studio/Studio";
 import {
   GroovePicker,
   MeterSheet,
+  BarsSheet,
   SectionChangeSheet,
+  SectionSettingsSheet,
   SoundSheet,
   SwingSheet,
   TempoSheet,
@@ -77,7 +81,13 @@ export type StudioSheet =
   | { kind: "meter"; section?: SectionId | undefined }
   | { kind: "swing"; section?: SectionId | undefined }
   /** A section's "+ change": what it can set that it doesn't yet. */
-  | { kind: "change"; section: SectionId };
+  | { kind: "change"; section: SectionId }
+  /** The section editor's ⚙: every setting of the section. */
+  | { kind: "sectionSettings"; section: SectionId }
+  /** A song section's bars. */
+  | { kind: "bars"; section: SectionId }
+  /** "Start over from…": one part of a song section made again from a groove. */
+  | { kind: "startOver"; part: GroovePart; section: SectionId };
 
 export const STUDIO_SHEETS: readonly StudioSheet["kind"][] = [
   "tempo",
@@ -87,6 +97,9 @@ export const STUDIO_SHEETS: readonly StudioSheet["kind"][] = [
   "meter",
   "swing",
   "change",
+  "sectionSettings",
+  "bars",
+  "startOver",
 ];
 
 /** A duplicated section, to add to item `itemId` once its takes' audio is copied. */
@@ -118,6 +131,8 @@ export function useStudioSections(args: {
   onComposed: (doc: R<Doc>, id: ItemId, from: string) => void;
   /** Duplicate copied a section's audio: add the copy to its item. */
   onSectionCopy: (copy: SectionCopy) => void;
+  /** A song section's card was tapped: open the section editor. */
+  onOpenSection: (id: SectionId) => void;
 }): StudioWiring {
   const { doc, editDoc, openSheet } = args;
   const [error, setError] = useState<string>();
@@ -174,7 +189,7 @@ export function useStudioSections(args: {
     onRename: (id, name) => editDoc(renameSection(doc, id, name)),
     onDuplicate: (id) => void duplicate(id),
     onDelete: (id) => {
-      const takes = doc.sections.find((s) => s.id === id)?.loops?.map((t) => t.id) ?? [];
+      const takes = sectionTakes(doc, id).map((t) => t.id);
       editDoc(deleteSection(doc, id));
       deleteTakeAudio(takes);
     },
@@ -183,6 +198,7 @@ export function useStudioSections(args: {
     onCount: (group, n) => editDoc(setArrangement(doc, setGroupCount(doc.arrangement, group, n))),
     onAppend: (id) => editDoc(setArrangement(doc, appendToOrder(doc.arrangement, id))),
     error,
+    onOpen: doc.kind === "song" ? args.onOpenSection : undefined,
     backing:
       doc.kind === "backingTrack"
         ? {
@@ -379,6 +395,88 @@ export function StudioSheets(props: {
           options={unsetSettings(card)}
           grooves={card.kind === "backingTrack"}
           onPick={(c) => openSheet(changeSheet(c, card.id))}
+          onClose={onClose}
+        />
+      );
+    }
+    case "sectionSettings": {
+      const card = songCardOf(sheet.section);
+      if (!card) return null;
+      return (
+        <SectionSettingsSheet
+          name={card.name}
+          rows={[
+            {
+              setting: "bars",
+              value: `${card.bars} ${card.bars === 1 ? "bar" : "bars"}`,
+              own: false,
+            },
+            {
+              setting: "tempo",
+              value: `♩ ${card.tempo.value}`,
+              own: card.tempo.from === "section",
+            },
+            {
+              setting: "meter",
+              value: meterText(card.meter.value),
+              own: card.meter.from === "section",
+            },
+            {
+              setting: "swing",
+              value: swingText(card.swing.value),
+              own: card.swing.from === "section",
+            },
+            {
+              setting: "voicing",
+              value: VOICING_LABELS[card.voicing.value].name,
+              own: card.voicing.from === "section",
+            },
+            {
+              setting: "chords",
+              value: soundName(card.sounds.chords.value),
+              own: card.sounds.chords.from === "section",
+            },
+            {
+              setting: "bass",
+              value: soundName(card.sounds.bass.value),
+              own: card.sounds.bass.from === "section",
+            },
+          ]}
+          onPick={(c) =>
+            openSheet(c === "bars" ? { kind: "bars", section: card.id } : changeSheet(c, card.id))
+          }
+          onClose={onClose}
+        />
+      );
+    }
+    case "bars": {
+      const card = songCardOf(sheet.section);
+      if (!song || !card) return null;
+      return (
+        <BarsSheet
+          name={card.name}
+          bars={card.bars}
+          tryBars={(bars) => setSectionBars(song, card.id, bars)}
+          onApply={(r) => editDoc(r.song)}
+          onClose={onClose}
+        />
+      );
+    }
+    case "startOver": {
+      const card = songCardOf(sheet.section);
+      if (!song || !card) return null;
+      const { part } = sheet;
+      const seed = findSection(song, card.id).seed;
+      const other = part === "drums" ? "bass" : "drums";
+      return (
+        <GroovePicker
+          part={part}
+          options={grooveOptions(part, STYLES)}
+          current={seed && seedGroove(seed, part)}
+          title={`Start over · ${card.name}`}
+          foot={`Picking one replaces the ${part} in “${card.name}”. The chords and the ${other} stay. ↶ Undo brings it back.`}
+          onPart={(p) => openSheet({ kind: "startOver", part: p, section: card.id })}
+          onPick={(g) => editDoc(regeneratePart(song, card.id, part, g, STYLES))}
           onClose={onClose}
         />
       );
