@@ -10,6 +10,30 @@ test.use({
   permissions: ["microphone"],
 });
 
+// TEMP diagnostics for CI: the browser console, and the stage's status while waiting.
+test.beforeEach(({ page }) => {
+  page.on("console", (m) => console.log(`[console.${m.type()}] ${m.text()}`));
+  page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
+});
+async function dump(page: Page, label: string) {
+  const rec = await page
+    .locator(".rec")
+    .first()
+    .textContent()
+    .catch(() => "?");
+  const status = await page
+    .getByRole("status")
+    .allTextContents()
+    .catch(() => []);
+  const alerts = await page
+    .getByRole("alert")
+    .allTextContents()
+    .catch(() => []);
+  console.log(
+    `[dump ${label}] rec=${rec} status=${JSON.stringify(status)} alerts=${JSON.stringify(alerts)}`,
+  );
+}
+
 const drawer = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 
 /** The open item's doc, as saved on this device. */
@@ -49,6 +73,10 @@ test("v2 loops - record a take, see it after a reload, then delete it", async ({
   await shortSectionOnStage(page);
 
   await drawer(page).getByRole("button", { name: "● Record over Section 2" }).click();
+  for (let i = 0; i < 5; i++) {
+    await dump(page, `after record +${i * 2}s`);
+    await page.waitForTimeout(2000);
+  }
   await expect(drawer(page).getByRole("button", { name: /Recording · bar \d of 4/ })).toBeVisible({
     timeout: 10_000,
   });
@@ -92,6 +120,7 @@ test("v2 loops - opening another item while armed cancels the recording", async 
   // Open another item: a new song.
   await page.locator(".s-title").click();
   await page.getByRole("button", { name: "+ New song" }).click();
+  await dump(page, "after new song");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".rec-mark")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
