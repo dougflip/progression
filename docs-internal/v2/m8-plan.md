@@ -17,7 +17,7 @@ The chunk that builds each area confirms these with the user, then rewrites `dec
 - **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
 - **No action bar on every screen.** The stage's dock is built (chunk 2); the studio's mini player (■ ▶, what's playing, Done) comes in chunk 4.
 - **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. This replaces "pills live only on the play view". (Chunks 2 and 4.)
-- **Grooves split into a drum part and a bass part**, each picked from presets. That may be a model change for backing tracks (today one `style` drives both, plus a simple/busy variant each). (Chunk 4.)
+- **Grooves split into a drum part and a bass part**, each picked from presets. Decided: an additive model change (optional per-part styles; `style` stays the default for both). (Chunk 4a.)
 - **Chord entry by numeral keypad**, which shows each chord's name in the current key. (Chunk 4.)
 
 ## How a chunk session works
@@ -184,7 +184,61 @@ Everything about getting songs in and out: the library, links, import and Share.
 
 ### 4. Studio: backing-track editing
 
-Brief written after chunk 3. Known scope: the studio from `a-stage.html` for backing tracks. That means the title, the song row (key, tempo, grooves, voicing, sounds: built-ins only), section cards with the numeral keypad and per-section overrides, song order, and Open in composer (with loop-audio copy). Settle the groove split (drums and bass presets) against the model first.
+The studio from `a-stage.html` (create state; the presets picker) for backing tracks. ✎ on the stage opens it and **Done** returns. It's big, so ship it as two PRs: **4a** (model change, studio shell, song row, grooves and sounds) and **4b** (sections, keypad, song order, Open in composer).
+
+**4a: model first: split grooves (decided).** The drum groove and the bass groove are picked separately, each a style + variant.
+
+- Make the change **additively** in its own commit, before any UI.
+  - Add optional per-part styles to `BackingTrack` and `BackingSection` (and `SectionSeed`, so Regenerate can reproduce them).
+  - `style` stays as the default for both parts, so old docs are unchanged.
+  - Pick the field names with the user and keep them consistent with `drums` / `bass` (the variants).
+- Update everything that reads styles:
+  - `generateSong` and `regenerateSection`
+  - `sectionSettings` (each part's style, with its source)
+  - the stage meta (it shows one style today)
+  - `data-model.md`, the agent skill (`SKILL.md`, the JSON Schema via `npm run agent -- schema`)
+  - a new fixture (frozen rules: add one, never edit an old one)
+
+**4a: the studio shell and song row**
+
+- **Mini player on top**: ■ ▶, what's playing (chord, section, bar → next chord), Done. The stage's engine keeps running across both screens.
+- **Title**: rename in place (it's `doc.title`). Scratch shows its Keep flow here too, reusing the library's.
+- **Song row**: key, ♩ tempo, 🥁 drum groove, bass groove, 🎵 voicing, 🎹 chord sound, bass sound.
+  - Sounds are built-ins only, filtered by role, named via `core/sounds.ts`.
+  - Direction A uses 🎸 for both the bass groove and the bass sound. Settle the labels with the user and update the checklist's icon list.
+- **Groove picker** (a sheet): one tab per part, a grid of every style × variant with its pattern drawn small (from the real `STYLES` data, through a view function), and the current pick marked. Picking while playing lands at the next bar, which is "hear while picking" for free.
+- **Must-do: autosave failures are visible.** `App.tsx` ignores `saveLibrary`'s result today. Show a banner when saving fails (storage full is the likely case) and clear it once a save succeeds. A typed error goes through one text function. This matters before chunk 5: audio is saved before the doc, and a doc that never saved loses its takes at the next startup sweep.
+
+**4b: sections**
+
+- **Section cards**: name, bars, section colour, and the chord tokens (numeral and name in the key, a bars badge). The token sounding now is lit, from the engine's `chord` event.
+- **Card overrides**: the grooves, ♩ tempo and sounds, in the accent outline when set. "+ change" adds one; "Song default (_value_)" removes it.
+- **⋯ menu per card**: rename, delete. Delete gets an inline confirm, and can't delete the last section. Deleting also removes the section from the song order. If the section has takes, the confirm names them.
+- **Numeral keypad** for the selected token, with a caret:
+  - degree row (showing each chord's name in the key), quality row, ♭ ♯ and /bass, 1 / 2 / 4 bars, ⌫
+  - "type instead" falls back to the text field
+  - On phone it docks at the bottom; on laptop it's a side panel.
+- **Pure, tested core functions** edit the progression string: replace, insert or delete a token, set a token's bars, and build a token from keypad input. Use the grammar in `core/numerals.ts`. Components never touch the string themselves.
+- **Text that doesn't parse**: keep it as a draft on the card, show the error inline, and keep playing the last good progression. (This was open since chunk 1; confirm it with the user as the rule for every field that takes text.)
+- **Song order**: the arrangement as a road map, repeats folded ("Verse ×2", from a view function), with add, remove and reorder. On a phone use move buttons; drag is optional on laptop.
+- **+ Section.**
+- **Open in composer**: `generateSong` → a new song item (`origin: "created"`), with its recordings copied by `copyDocForItem` (`app/appLibrary.ts`). Until chunk 6 it opens on the stage.
+
+**Also in chunk 4 (decided):** the first lap of a fourths or fifths cycle keeps the song key's own spelling (Eb, not D#). Later laps keep v1's spelling. Change `lapKeys` (`core/settings.ts`) and update its tests and any goldens deliberately.
+
+**Tests**
+
+- Unit tests for the groove split (generator, settings, schema, old fixtures unchanged), the progression edits, folding the song order, and `lapKeys`.
+- Component tests for the studio, the keypad and the groove picker.
+- e2e:
+  1. ✎ → change a chord with the keypad while playing; the stage shows it from the next bar.
+  2. Add a section and put it in the song order.
+  3. Change the drum groove only; the bass is unchanged.
+  4. Change the chord sound.
+  5. Rename, then reload.
+  6. Open in composer adds a song item.
+
+**Out of scope:** editing songs (the composer, chunk 6) and the Loops UI (chunk 5).
 
 ### 5. Loops
 
@@ -202,18 +256,13 @@ A whole-app pass against the checklist, the e2e flows still missing, `docs.html`
 
 Add questions found during a chunk here, with the chunk number.
 
-- (1) An unreadable progression isn't saved: the mockup keeps the text as a draft, shows the parse error inline, and the section keeps playing its last good progression. Confirm this as the rule for every field whose text can be invalid. (chunk 4)
 - (1) Where is a song's default meter edited? (chunk 6)
 - (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 6)
 - (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
-- (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. Direction A's groove presets may replace it. (chunks 4 and 6)
+- (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. The groove picker (chunk 4a) may replace it. (chunk 6)
 - (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
-- (3) Opening another item stops playback. Keep playing into the new item from the next bar instead?
-- (3) Keep resets Scratch to the first starter. Reset to the starter Scratch came from instead (needs a field)?
-- (3) Opening the same link twice adds two items. Notice duplicates (same doc) later?
 - (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
-- (3) A fifths cycle spells every lap key with sharps (v1), so a song in Eb shows its first lap as D#. Keep the song's own spelling for the first lap, or spell each lap from the song key's side? (`lapKeys` in `core/settings.ts`)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
