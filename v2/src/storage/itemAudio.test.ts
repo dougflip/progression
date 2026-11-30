@@ -50,10 +50,12 @@ describe("copyTakeAudio", () => {
     expect(await store.get(tid("n1"))).toEqual({ ok: true, value: { kind: "missing" } });
   });
 
-  it("on a failure (e.g. a full disk) removes what it copied and reports it", async () => {
+  it("on a failure (e.g. a full disk) removes what it copied, only that, and reports it", async () => {
     const real = openLoopStore(new IDBFactory());
     await real.put(audio("t1"));
     await real.put(audio("t2"));
+    // The item already owns audio of its own (a section is being duplicated in it).
+    await real.put({ ...audio("own"), itemId: DST });
     let puts = 0;
     const store: LoopStore = {
       ...real,
@@ -72,5 +74,6 @@ describe("copyTakeAudio", () => {
     );
     expect(r).toEqual({ ok: false, error: { kind: "quotaExceeded" } });
     expect(await real.get(tid("n1"))).toEqual({ ok: true, value: { kind: "missing" } });
+    expect(await real.get(tid("own"))).toMatchObject({ value: { kind: "found" } });
   });
 });

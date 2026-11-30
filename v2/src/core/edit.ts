@@ -1,5 +1,6 @@
 /**
- * Studio edits: the song row, a backing track's sections (cards) and the song order.
+ * Studio edits: the song row, the sections (cards, for both doc kinds), a song's meter
+ * and swing, and the song order.
  * Pure: each takes a doc and returns a new one; the input is never changed.
  */
 
@@ -10,14 +11,22 @@ import {
   type BuiltinPatchRef,
   type Bpm,
   type Doc,
+  type Meter,
+  type PatchRef,
   type Role,
+  type Section,
   type SectionId,
+  type Song,
   type StyleRef,
+  type Swing,
+  type TakeId,
   type Variant,
   type Voicing,
 } from "../model/schema";
-import type { DeepReadonly, NonEmpty } from "../model/types";
+import { assertNever, type DeepReadonly, type NonEmpty } from "../model/types";
 import { partStyle, type GroovePart } from "./generate";
+import type { TakeCopy } from "./looper";
+import { isEmptyCut, remeterSection, sameMeter, type SectionCut } from "./time";
 import { parseProgression, progressionBars } from "./numerals";
 import { progressionTokens } from "./progression";
 
@@ -77,33 +86,162 @@ export function setVoicing(doc: R<Doc>, voicing: Voicing): Doc {
   }
 }
 
-/** The song's sound for a role (built-ins only from the studio). */
-export function setSound(doc: R<Doc>, role: Role, sound: BuiltinPatchRef): Doc {
-  return { ...doc, instruments: { ...doc.instruments, [role]: { ...sound } } } as Doc;
+/**
+ * The song's sound for a role. A song can play its own (custom) patches too; a
+ * backing track takes built-ins only.
+ */
+export function setSound<D extends R<Doc>>(doc: D, role: Role, sound: R<PatchRef>): DocOf<D> {
+  if (doc.kind === "backingTrack") builtinOnly(sound);
+  const next = structuredClone(doc) as unknown as Doc;
+  next.instruments = { ...next.instruments, [role]: structuredClone(sound) } as Doc["instruments"];
+  return next as DocOf<D>;
+}
+
+function builtinOnly(sound: R<PatchRef>): asserts sound is R<BuiltinPatchRef> {
+  if (sound.kind !== "builtin") throw new Error("a backing track plays built-in sounds only");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Backing-track sections
+// Song-only settings: meter and swing
 // ─────────────────────────────────────────────────────────────────────────────
 
-type BSection = BackingSection;
+/** What a meter change made, and what it cut (only sections that lost something). */
+export interface MeterChange {
+  song: Song;
+  cuts: SectionCut[];
+}
 
-function findBacking(bt: R<BackingTrack>, id: SectionId): R<BSection> {
-  const s = bt.sections.find((x) => x.id === id);
+/** `after` with every section whose meter changed from `before` re-metered (`remeterSection`). */
+function remeter(before: R<Song>, after: Song): MeterChange {
+  const cuts: SectionCut[] = [];
+  after.sections = after.sections.map((s) => {
+    const old = before.sections.find((x) => x.id === s.id)!;
+    const was = old.overrides.meter ?? before.defaults.meter;
+    const now = s.overrides.meter ?? after.defaults.meter;
+    if (sameMeter(was, now)) return s;
+    const r = remeterSection(s, was, now);
+    if (!isEmptyCut(r.cut)) cuts.push({ sectionId: s.id, name: s.name, cut: r.cut });
+    return r.section;
+  }) as NonEmpty<Section>;
+  return { song: after, cuts };
+}
+
+/**
+ * The song's meter. Sections without their own meter keep their bars, and anything
+ * past a bar's new end is cut (`cuts` says what, so the UI can confirm first).
+ */
+export function setSongMeter(song: R<Song>, meter: Meter): MeterChange {
+  const next = structuredClone(song) as Song;
+  next.defaults.meter = { ...meter };
+  return remeter(song, next);
+}
+
+/** A section's own meter, or `undefined` for the song's. Cuts as `setSongMeter` does. */
+export function setSectionMeter(
+  song: R<Song>,
+  id: SectionId,
+  meter: Meter | undefined,
+): MeterChange {
+  const next = updateSection(song, id, (s) => ({
+    ...s,
+    overrides: withField(s.overrides, "meter", meter && { ...meter }),
+  }));
+  return remeter(song, next);
+}
+
+/** The song's swing (0–1). */
+export function setSwing(song: R<Song>, swing: Swing): Song {
+  return { ...song, defaults: { ...song.defaults, swing } } as Song;
+}
+
+/** A section's own swing, or `undefined` for the song's. */
+export function setSectionSwing(song: R<Song>, id: SectionId, swing: Swing | undefined): Song {
+  return updateSection(song, id, (s) => ({
+    ...s,
+    overrides: withField(s.overrides, "swing", swing),
+  }));
+}
+
+/** A section's own voicing (songs only; a backing track's is song-wide), or `undefined`. */
+export function setSectionVoicing(
+  song: R<Song>,
+  id: SectionId,
+  voicing: Voicing | undefined,
+): Song {
+  return updateSection(song, id, (s) => ({
+    ...s,
+    overrides: withField(s.overrides, "voicing", voicing),
+  }));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sections (cards), for both doc kinds
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The (writable) doc an edit of `D` returns: a backing track for a backing track, and so on. */
+export type DocOf<D> = D extends { kind: "backingTrack" }
+  ? BackingTrack
+  : D extends { kind: "song" }
+    ? Song
+    : never;
+
+/** `obj` with `key` set to `value`, or without `key` when `value` is undefined. */
+function withField<T extends object, K extends keyof T>(
+  obj: T,
+  key: K,
+  value: T[K] | undefined,
+): T {
+  const { [key]: _old, ...rest } = obj;
+  return (value === undefined ? rest : { ...rest, [key]: value }) as T;
+}
+
+function findIn(doc: R<Doc>, id: SectionId): R<BackingSection | Section> {
+  const s = (doc.sections as readonly R<BackingSection | Section>[]).find((x) => x.id === id);
   if (!s) throw new Error(`no section with id "${id}"`);
   return s;
 }
 
-/** `bt` with section `id` replaced by what `change` makes of a copy of it. */
+/** `doc` with section `id` replaced by what `change` makes of a copy of it. */
 function updateSection(
-  bt: R<BackingTrack>,
+  doc: R<BackingTrack>,
   id: SectionId,
-  change: (s: BSection) => BSection,
-): BackingTrack {
-  findBacking(bt, id);
-  const copy = structuredClone(bt) as BackingTrack;
-  copy.sections = copy.sections.map((s) => (s.id === id ? change(s) : s)) as NonEmpty<BSection>;
+  change: (s: BackingSection) => BackingSection,
+): BackingTrack;
+function updateSection(doc: R<Song>, id: SectionId, change: (s: Section) => Section): Song;
+function updateSection(
+  doc: R<Doc>,
+  id: SectionId,
+  change: (s: BackingSection & Section) => BackingSection | Section,
+): Doc {
+  findIn(doc, id);
+  const copy = structuredClone(doc) as Doc;
+  const sections = (copy.sections as unknown as (BackingSection & Section)[]).map((s) =>
+    s.id === id ? change(s) : s,
+  );
+  copy.sections = sections as never;
   return copy;
+}
+
+/** Each doc kind's own change to a section, picked by the doc's kind. */
+function updateEither<D extends R<Doc>>(
+  doc: D,
+  id: SectionId,
+  change: {
+    backingTrack: (s: BackingSection) => BackingSection;
+    song: (s: Section) => Section;
+  },
+): DocOf<D> {
+  const d = doc as R<Doc>;
+  switch (d.kind) {
+    case "backingTrack":
+      return updateSection(d, id, change.backingTrack) as DocOf<D>;
+    case "song":
+      return updateSection(d, id, change.song) as DocOf<D>;
+  }
+}
+
+function findBacking(bt: R<BackingTrack>, id: SectionId): R<BackingSection> {
+  return findIn(bt, id) as R<BackingSection>;
 }
 
 /** Why a progression can't be used. Turned into text by the UI. */
@@ -150,46 +288,113 @@ export function cleanSectionName(text: string): string | undefined {
 }
 
 /** Renames a section. A blank name changes nothing. */
-export function renameSection(bt: R<BackingTrack>, id: SectionId, text: string): BackingTrack {
+export function renameSection<D extends R<Doc>>(doc: D, id: SectionId, text: string): DocOf<D> {
   const name = cleanSectionName(text);
-  return updateSection(bt, id, (s) => (name ? { ...s, name } : s));
+  return updateEither(doc, id, {
+    backingTrack: (s) => (name ? { ...s, name } : s),
+    song: (s) => (name ? { ...s, name } : s),
+  });
 }
 
-/** What "+ Section" adds: four bars, I IV V I. */
+/** What "+ Section" adds to a backing track: four bars, I IV V I. */
 export const NEW_SECTION_PROGRESSION = "I IV V I";
 
+/** How many bars "+ Section" gives a song's new (empty) section. */
+export const NEW_SONG_SECTION_BARS = 4;
+
 /** "Section N", the first N past the section count that no section uses. */
-function newSectionName(bt: R<BackingTrack>): string {
-  const names = new Set(bt.sections.map((s) => s.name));
-  let n = bt.sections.length + 1;
+function newSectionName(doc: R<Doc>): string {
+  const names = new Set(doc.sections.map((s) => s.name));
+  let n = doc.sections.length + 1;
   while (names.has(`Section ${n}`)) n++;
   return `Section ${n}`;
 }
 
-/** Adds a section (playing the song's settings) and puts it at the end of the song order. */
-export function addSection(bt: R<BackingTrack>, id: SectionId): BackingTrack {
-  if (bt.sections.some((s) => s.id === id)) throw new Error(`section id "${id}" is taken`);
-  const copy = structuredClone(bt) as BackingTrack;
-  copy.sections = [
-    ...copy.sections,
-    { id, name: newSectionName(bt), progression: NEW_SECTION_PROGRESSION, barsPerChord: 1 },
-  ];
-  copy.arrangement = [...copy.arrangement, id];
-  return copy;
+/**
+ * Adds a section, playing the song's settings, at the end of the song order. A
+ * backing track's plays I IV V I; a song's is empty, 4 bars in the song's meter.
+ */
+export function addSection<D extends R<Doc>>(doc: D, id: SectionId): DocOf<D> {
+  if (doc.sections.some((s) => s.id === id)) throw new Error(`section id "${id}" is taken`);
+  const name = newSectionName(doc);
+  const d = structuredClone(doc) as unknown as Doc;
+  switch (d.kind) {
+    case "backingTrack":
+      d.sections = [
+        ...d.sections,
+        { id, name, progression: NEW_SECTION_PROGRESSION, barsPerChord: 1 },
+      ];
+      break;
+    case "song":
+      d.sections = [
+        ...d.sections,
+        {
+          id,
+          name,
+          bars: NEW_SONG_SECTION_BARS,
+          overrides: {},
+          chords: [],
+          drums: {},
+          parts: { bass: [] },
+          loops: [],
+        },
+      ];
+      break;
+    default:
+      assertNever(d);
+  }
+  d.arrangement = [...d.arrangement, id];
+  return d as DocOf<D>;
+}
+
+/** "Verse copy", kept within a section name's 40 characters. */
+export function sectionCopyName(name: string): string {
+  const suffix = " copy";
+  return name.slice(0, 40 - suffix.length).trimEnd() + suffix;
+}
+
+/**
+ * A copy of section `id` ("Verse copy", new id `newId`), right after it in the
+ * section list and not in the song order. Its takes get the ids `takeId` gives; a
+ * take it gives none is left out. `copies` says which audio to copy where.
+ */
+export function duplicateSection<D extends R<Doc>>(
+  doc: D,
+  id: SectionId,
+  newId: SectionId,
+  takeId: (from: TakeId) => TakeId | undefined,
+): { doc: DocOf<D>; copies: TakeCopy[] } {
+  if (doc.sections.some((s) => s.id === newId)) throw new Error(`section id "${newId}" is taken`);
+  const source = structuredClone(findIn(doc, id)) as BackingSection | Section;
+  const copies: TakeCopy[] = [];
+  const loops = (source.loops ?? []).flatMap((take) => {
+    const to = takeId(take.id);
+    if (!to) return [];
+    copies.push({ from: take.id, to });
+    return [{ ...take, id: to }];
+  });
+  const copy = { ...source, id: newId, name: sectionCopyName(source.name) };
+  if (source.loops) copy.loops = loops;
+  const next = structuredClone(doc) as unknown as Doc;
+  const sections: (BackingSection | Section)[] = [...next.sections];
+  sections.splice(sections.findIndex((s) => s.id === id) + 1, 0, copy);
+  next.sections = sections as Doc["sections"] as never;
+  return { doc: next as DocOf<D>, copies };
 }
 
 /**
  * Deletes a section and every entry of it in the song order. The last section can't
  * go. If the order would be empty, it plays the first section left.
  */
-export function deleteSection(bt: R<BackingTrack>, id: SectionId): BackingTrack {
-  findBacking(bt, id);
-  if (bt.sections.length === 1) throw new Error("a backing track keeps at least one section");
-  const copy = structuredClone(bt) as BackingTrack;
-  copy.sections = copy.sections.filter((s) => s.id !== id) as NonEmpty<BSection>;
+export function deleteSection<D extends R<Doc>>(doc: D, id: SectionId): DocOf<D> {
+  findIn(doc, id);
+  if (doc.sections.length === 1) throw new Error("a doc keeps at least one section");
+  const copy = structuredClone(doc) as unknown as Doc;
+  const sections = (copy.sections as (BackingSection | Section)[]).filter((s) => s.id !== id);
+  copy.sections = sections as Doc["sections"] as never;
   const order = copy.arrangement.filter((x) => x !== id);
-  copy.arrangement = (order.length ? order : [copy.sections[0].id]) as NonEmpty<SectionId>;
-  return copy;
+  copy.arrangement = (order.length ? order : [sections[0]!.id]) as NonEmpty<SectionId>;
+  return copy as DocOf<D>;
 }
 
 const STYLE_FIELD = { drums: "drumsStyle", bass: "bassStyle" } as const;
@@ -225,31 +430,49 @@ export function setSectionGroove(
 }
 
 /** A section's own tempo, or `undefined` for the song's. */
-export function setSectionTempo(
-  bt: R<BackingTrack>,
+export function setSectionTempo<D extends R<Doc>>(
+  doc: D,
   id: SectionId,
   tempo: Bpm | undefined,
-): BackingTrack {
-  return updateSection(bt, id, (s) => {
-    if (tempo !== undefined) return { ...s, tempo };
-    const { tempo: _t, ...rest } = s;
-    return rest;
+): DocOf<D> {
+  return updateEither(doc, id, {
+    backingTrack: (s) => withField(s, "tempo", tempo),
+    song: (s) => ({ ...s, overrides: withField(s.overrides, "tempo", tempo) }),
   });
 }
 
-/** A section's own sound for a role, or `undefined` for the song's. */
-export function setSectionSound(
-  bt: R<BackingTrack>,
+/** `instruments` with `role` set to `sound` (or removed); undefined once empty. */
+function withSound<I extends Partial<Record<Role, unknown>>>(
+  instruments: I | undefined,
+  role: Role,
+  sound: R<PatchRef> | undefined,
+): I | undefined {
+  const next = withField(
+    { ...instruments } as I,
+    role,
+    sound && (structuredClone(sound) as I[Role]),
+  );
+  return Object.keys(next).length ? next : undefined;
+}
+
+/** A section's own sound for a role, or `undefined` for the song's. Backing tracks: built-ins only. */
+export function setSectionSound<D extends R<Doc>>(
+  doc: D,
   id: SectionId,
   role: Role,
-  sound: BuiltinPatchRef | undefined,
-): BackingTrack {
-  return updateSection(bt, id, (s) => {
-    const instruments = { ...s.instruments };
-    if (sound) instruments[role] = { ...sound };
-    else delete instruments[role];
-    const { instruments: _i, ...rest } = s;
-    return Object.keys(instruments).length ? { ...rest, instruments } : rest;
+  sound: R<PatchRef> | undefined,
+): DocOf<D> {
+  if (sound && doc.kind === "backingTrack") builtinOnly(sound);
+  return updateEither(doc, id, {
+    backingTrack: (s) => withField(s, "instruments", withSound(s.instruments, role, sound)),
+    song: (s) => ({
+      ...s,
+      overrides: withField(
+        s.overrides,
+        "instruments",
+        withSound(s.overrides.instruments, role, sound),
+      ),
+    }),
   });
 }
 

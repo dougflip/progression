@@ -2,7 +2,8 @@
  * The studio (direction A's create view): where the open item is edited. The mini
  * player sits on top (■ ▶, what's playing, Done back to the stage); playback carries
  * on across both screens. Below it: the title (rename, or Keep for Scratch), the song
- * row and, for a backing track, its sections, the song order and Open in composer.
+ * row, the sections and the song order (and, for a backing track, the keypad and
+ * Open in composer).
  * It renders view data; doc edits are callbacks, so the app decides what they do.
  * The keypad's selection and typed drafts are the studio's own (not saved).
  */
@@ -23,12 +24,14 @@ import {
 } from "../../core/progression";
 import { soundName } from "../../core/sounds";
 import type { NowView, OrderGroupView, SectionCardView, SongRowView } from "../../core/view";
+import { meterText, swingText } from "../../core/time";
 import { VOICING_LABELS } from "../../core/voicing";
 import type { Transport } from "../../model/runtime";
 import type { KeyName, Role, SectionId } from "../../model/schema";
 import { KeepForm } from "../library/KeepForm";
 import type { NoticeView } from "../library/messages";
 import { Notice } from "../stage/Stage";
+import { cx } from "../ui/controls";
 import { Keypad } from "./Keypad";
 import { progressionProblemText } from "./messages";
 import { SectionCard, type SectionSetting } from "./SectionCard";
@@ -57,8 +60,10 @@ export interface StudioProps {
   onGroove: (part: GroovePart) => void;
   onVoicing: () => void;
   onSound: (role: Extract<Role, "chords" | "bass">) => void;
-  /** A backing track's sections, song order and Open in composer. */
-  sections?: SectionsProps | undefined;
+  /** A song's meter and swing. */
+  onMeter: () => void;
+  onSwing: () => void;
+  sections: SectionsProps;
   notice?: NoticeView | undefined;
   onDismissNotice?: () => void;
 }
@@ -70,18 +75,24 @@ export interface SectionsProps {
   keyName: KeyName;
   /** The chord sounding now (the engine's), lit on its card. */
   sounding: { sectionId: SectionId; chordIndex: number } | undefined;
-  /** Sets a progression; returns why it can't, and then nothing changed. */
-  onProgression: (id: SectionId, text: string) => ProgressionProblem | undefined;
   onSetting: (id: SectionId, setting: SectionSetting) => void;
   onRename: (id: SectionId, name: string) => void;
+  onDuplicate: (id: SectionId) => void;
   onDelete: (id: SectionId) => void;
   onAdd: () => void;
   onMove: (group: number, direction: -1 | 1) => void;
   onCount: (group: number, count: number) => void;
   onAppend: (id: SectionId) => void;
+  /** Why a section action (Duplicate, Open in composer) failed, if one did. */
+  error?: string | undefined;
+  /** What only a backing track has: chords edited on its cards, and Open in composer. */
+  backing: BackingSectionsProps | undefined;
+}
+
+export interface BackingSectionsProps {
+  /** Sets a progression; returns why it can't, and then nothing changed. */
+  onProgression: (id: SectionId, text: string) => ProgressionProblem | undefined;
   onOpenComposer: () => void;
-  /** Why Open in composer failed, if it did. */
-  composerError?: string | undefined;
 }
 
 export function Studio(props: StudioProps) {
@@ -122,6 +133,21 @@ export function Studio(props: StudioProps) {
           <button type="button" className="chipbtn" aria-label="Tempo" onClick={props.onTempo}>
             ♩ {row.tempo}
           </button>
+          {row.kind === "song" && (
+            <>
+              <button
+                type="button"
+                className="chipbtn"
+                aria-label={`Meter ${meterText(row.meter)}`}
+                onClick={props.onMeter}
+              >
+                {meterText(row.meter)}
+              </button>
+              <button type="button" className="chipbtn" onClick={props.onSwing}>
+                {swingText(row.swing)}
+              </button>
+            </>
+          )}
           {row.kind === "backingTrack" && (
             <>
               <button type="button" className="chipbtn" onClick={() => props.onGroove("drums")}>
@@ -158,15 +184,15 @@ export function Studio(props: StudioProps) {
           </button>
         </div>
 
-        {props.sections ? (
-          <Sections {...props.sections} />
-        ) : (
-          <p className="d-sub">Sections and parts are edited in the composer, which comes later.</p>
-        )}
+        <Sections {...props.sections} />
       </div>
     </div>
   );
 }
+
+type BackingCard = Extract<SectionCardView, { kind: "backingTrack" }>;
+const backingCards = (cards: readonly SectionCardView[]): BackingCard[] =>
+  cards.filter((c): c is BackingCard => c.kind === "backingTrack");
 
 /** The keypad's chord: a token on a card, and which step its keys change. */
 interface Selection {
@@ -182,17 +208,20 @@ function Sections(props: SectionsProps) {
   const [texts, setTexts] = useState<Partial<Record<SectionId, string>>>({});
   const [problems, setProblems] = useState<Partial<Record<SectionId, ProgressionProblem>>>({});
 
+  const { backing } = props;
+
   const setProblem = (id: SectionId, problem: ProgressionProblem | undefined) =>
     setProblems((p) => ({ ...p, [id]: problem }));
   /** Sets a progression; a problem is shown on its card. True if it was used. */
   const commit = (id: SectionId, text: string): boolean => {
-    const problem = props.onProgression(id, text);
+    if (!backing) return false;
+    const problem = backing.onProgression(id, text);
     setProblem(id, problem);
     return problem === undefined;
   };
 
-  // The selection, if its card and token still exist.
-  const selCard = sel && cards.find((c) => c.id === sel.sectionId);
+  // The selection, if its card and token still exist (backing cards only).
+  const selCard = sel && backingCards(cards).find((c) => c.id === sel.sectionId);
   const selChord = sel && selCard && tokenChord(selCard.progression, sel.index);
   const active = sel && selCard && selChord ? { sel, card: selCard, chord: selChord } : undefined;
 
@@ -210,29 +239,34 @@ function Sections(props: SectionsProps) {
     if (commit(card.id, deleteToken(card.progression, sel.index)))
       setSel({ ...sel, index: Math.max(0, sel.index - 1), target: "root" });
   };
-  const onAddToken = (card: SectionCardView) => {
+  const onAddToken = (card: BackingCard) => {
     const at = sel?.sectionId === card.id ? sel.index + 1 : card.tokens.length;
     if (commit(card.id, insertToken(card.progression, at, NEW_CHORD)))
       setSel({ sectionId: card.id, index: at, target: "root" });
   };
-  const typeInstead = (card: SectionCardView) => {
+  const typeInstead = (card: BackingCard) => {
     setSel(undefined);
     setTexts((t) => ({ ...t, [card.id]: card.progression }));
   };
-  const onText = (card: SectionCardView, text: string) => {
+  const onText = (card: BackingCard, text: string) => {
     setTexts((t) => ({ ...t, [card.id]: text }));
     commit(card.id, text);
   };
-  const onTextDone = (card: SectionCardView) => {
+  const onTextDone = (card: BackingCard) => {
     // A draft that doesn't parse stays on the card with its problem.
     if (problems[card.id]) return;
     setTexts(({ [card.id]: _done, ...rest }) => rest as typeof texts);
   };
 
   return (
-    <div className="st-sections">
+    <div className={cx("st-sections", !backing && "no-dock")}>
       <div className="st-main">
         <div className="h2">Sections</div>
+        {!backing && (
+          <p className="d-sub">
+            Editing a section's chords, drums and bass note by note comes next.
+          </p>
+        )}
         {cards.map((card) => {
           const problem = problems[card.id];
           return (
@@ -247,17 +281,19 @@ function Sections(props: SectionsProps) {
               problem={problem && progressionProblemText(problem)}
               last={cards.length === 1}
               onToken={(index) =>
+                card.kind === "backingTrack" &&
                 setSel(
                   active?.sel.sectionId === card.id && active.sel.index === index
                     ? undefined
                     : { sectionId: card.id, index, target: "root" },
                 )
               }
-              onAddToken={() => onAddToken(card)}
-              onText={(text) => onText(card, text)}
-              onTextDone={() => onTextDone(card)}
+              onAddToken={() => card.kind === "backingTrack" && onAddToken(card)}
+              onText={(text) => card.kind === "backingTrack" && onText(card, text)}
+              onTextDone={() => card.kind === "backingTrack" && onTextDone(card)}
               onSetting={(setting) => props.onSetting(card.id, setting)}
               onRename={(name) => props.onRename(card.id, name)}
+              onDuplicate={() => props.onDuplicate(card.id)}
               onDelete={() => {
                 if (sel?.sectionId === card.id) setSel(undefined);
                 props.onDelete(card.id);
@@ -280,41 +316,45 @@ function Sections(props: SectionsProps) {
           onAppend={props.onAppend}
         />
 
-        <div className="promote">
-          <span className="sp">
-            Change single hits and notes: copy this into a song you edit in detail. Your grooves
-            come along as the starting point. This backing track stays as it is.
-          </span>
-          <button type="button" onClick={props.onOpenComposer}>
-            Open in composer
-          </button>
-        </div>
-        {props.composerError && (
+        {backing && (
+          <div className="promote">
+            <span className="sp">
+              Change single hits and notes: copy this into a song you edit in detail. Your grooves
+              come along as the starting point. This backing track stays as it is.
+            </span>
+            <button type="button" onClick={backing.onOpenComposer}>
+              Open in composer
+            </button>
+          </div>
+        )}
+        {props.error && (
           <p className="banner" role="alert">
-            {props.composerError}
+            {props.error}
           </p>
         )}
       </div>
-      <aside className="kp-dock">
-        {active ? (
-          <Keypad
-            view={keypadView(
-              { chord: active.chord, target: active.sel.target },
-              props.keyName,
-              active.card.barsPerChord,
-            )}
-            where={`${active.card.name} · chord ${active.sel.index + 1} of ${active.card.tokens.length}`}
-            onBass={active.sel.target === "bass"}
-            canDelete={active.card.tokens.length > 1}
-            onPress={onPress}
-            onDelete={onDeleteChord}
-            onType={() => typeInstead(active.card)}
-            onClose={() => setSel(undefined)}
-          />
-        ) : (
-          <p className="kp-hint">Tap a chord to change it with the keypad, or + to add one.</p>
-        )}
-      </aside>
+      {backing && (
+        <aside className="kp-dock">
+          {active ? (
+            <Keypad
+              view={keypadView(
+                { chord: active.chord, target: active.sel.target },
+                props.keyName,
+                active.card.barsPerChord,
+              )}
+              where={`${active.card.name} · chord ${active.sel.index + 1} of ${active.card.tokens.length}`}
+              onBass={active.sel.target === "bass"}
+              canDelete={active.card.tokens.length > 1}
+              onPress={onPress}
+              onDelete={onDeleteChord}
+              onType={() => typeInstead(active.card)}
+              onClose={() => setSel(undefined)}
+            />
+          ) : (
+            <p className="kp-hint">Tap a chord to change it with the keypad, or + to add one.</p>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

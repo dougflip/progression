@@ -11,6 +11,7 @@ import {
   SECTION_COLORS,
   sectionColor,
   sectionCardsView,
+  soundOptions,
   sectionSettings,
   songOrderView,
   songRowView,
@@ -328,6 +329,59 @@ describe("section cards and the song order", () => {
     });
     // Names follow the key asked for (the lap's key while cycling).
     expect(sectionCardsView(bt, "A")[1]!.tokens[0]!.name).toBe("F#m");
+  });
+
+  it("a song's cards: chords from its events, lengths in bars or beats, its own meter and swing", () => {
+    const song = Song.parse({
+      ...generateSong(bt, STYLES),
+      sections: generateSong(bt, STYLES).sections.map((s, i) =>
+        i === 1
+          ? {
+              ...s,
+              bars: 2,
+              overrides: { meter: { beatsPerBar: 3, beatUnit: 4 }, swing: 0.33 },
+              chords: [
+                { start: 0, duration: 96, root: { degree: 6, accidental: 0 }, quality: "minor" },
+                { start: 144, duration: 144, root: { degree: 4, accidental: 0 }, quality: "major" },
+              ],
+              drums: {},
+              parts: { bass: [] },
+            }
+          : s,
+      ),
+    });
+    const [verse, chorus] = sectionCardsView(song, "C");
+    expect(verse).toMatchObject({ kind: "song", bars: 5, ownMeter: false, plays: 2 });
+    expect(verse!.tokens[0]).toEqual({ numeral: "I", name: "C", bars: 2, length: "2 bars" });
+    expect(chorus).toMatchObject({
+      kind: "song",
+      ownMeter: true,
+      meter: { value: { beatsPerBar: 3, beatUnit: 4 }, from: "section" },
+      swing: { value: 0.33, from: "section" },
+      voicing: { from: "song" },
+      tokens: [
+        { numeral: "vi", name: "Am", length: "2 beats" },
+        { numeral: "IV", name: "F", length: undefined },
+      ],
+    });
+  });
+
+  it("sound options: built-ins, then a song's own patches for the role", () => {
+    const song = Song.parse({
+      ...generateSong(bt, STYLES),
+      patches: {
+        lead: {
+          kind: "synth",
+          role: "chords",
+          oscillator: { type: "sawtooth" },
+          envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3 },
+          volume: -6,
+        },
+      },
+    });
+    expect(soundOptions(song, "chords").at(-1)).toEqual({ kind: "custom", id: "lead" });
+    expect(soundOptions(song, "bass").every((r) => r.kind === "builtin")).toBe(true);
+    expect(soundOptions(bt, "chords").every((r) => r.kind === "builtin")).toBe(true);
   });
 
   it("the song order folds repeats, with names and colours", () => {

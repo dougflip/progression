@@ -1,18 +1,31 @@
 /**
  * Sheets opened from the studio's song row or a section card: tempo, voicing, a sound
  * per role, the groove picker (drums and bass, each a style × variant drawn small),
- * and a section's "+ change" menu. Each pick edits at once; while playing it's heard
- * from the next bar. For a section, a "Song default" row removes its own setting.
+ * a song's meter (with a confirm when it cuts) and swing, and a section's "+ change"
+ * menu. Each pick edits at once; while playing it's heard from the next bar. For a
+ * section, a "Song default" row removes its own setting.
  */
 
+import { useState } from "react";
+
 import type { GroovePart } from "../../core/generate";
-import { builtinSounds, SOUND_LABELS } from "../../core/sounds";
+import { soundLabel } from "../../core/sounds";
+import {
+  meterChoices,
+  meterText,
+  sameMeter,
+  SWING_PRESETS,
+  swingText,
+  type SectionCut,
+} from "../../core/time";
 import type { Groove } from "../../core/edit";
 import type { GrooveOption } from "../../core/view";
 import { VOICING_LABELS } from "../../core/voicing";
-import { Bpm, Voicing, type BuiltinPatchRef, type PatchRef, type Role } from "../../model/schema";
+import { Bpm, Voicing, type Meter, type PatchRef, type Role, type Swing } from "../../model/schema";
 import type { DeepReadonly } from "../../model/types";
 import { cx, Sheet, Where } from "../ui/controls";
+import type { SectionChange } from "./SectionCard";
+import { meterCutText } from "./messages";
 
 const NEXT_BAR = "While playing, the change starts at the next bar.";
 const SONG_WIDE = "Song setting: sections without their own play this.";
@@ -106,16 +119,20 @@ export function VoicingSheet(props: {
   value: Voicing;
   onPick: (v: Voicing) => void;
   onClose: () => void;
+  section?: ForSection | undefined;
 }) {
+  const { section } = props;
+  const on = (v: Voicing) => !section?.usesSong && v === props.value;
   return (
-    <Sheet title="🎵 Voicing" onClose={props.onClose}>
+    <Sheet title={titleFor("🎵 Voicing", section)} onClose={props.onClose}>
       <div className="list" role="group" aria-label="Voicing">
+        <SongDefaultRow section={section} />
         {Voicing.options.map((v) => (
           <button
             key={v}
             type="button"
-            className={cx("row", v === props.value && "on")}
-            aria-pressed={v === props.value}
+            className={cx("row", on(v) && "on")}
+            aria-pressed={on(v)}
             onClick={() => props.onPick(v)}
           >
             <b>{VOICING_LABELS[v].name}</b>
@@ -123,7 +140,7 @@ export function VoicingSheet(props: {
           </button>
         ))}
       </div>
-      <Where>{SONG_WIDE}</Where>
+      <Where>{where(section?.name)}</Where>
     </Sheet>
   );
 }
@@ -136,27 +153,29 @@ const SOUND_TITLES: Record<Extract<Role, "chords" | "bass">, string> = {
 export function SoundSheet(props: {
   role: Extract<Role, "chords" | "bass">;
   value: DeepReadonly<PatchRef>;
-  onPick: (sound: BuiltinPatchRef) => void;
+  /** What can be picked: the built-ins, then a song's own sounds (`soundOptions`). */
+  options: readonly DeepReadonly<PatchRef>[];
+  onPick: (sound: DeepReadonly<PatchRef>) => void;
   onClose: () => void;
   section?: ForSection | undefined;
 }) {
   const { section } = props;
-  const on = (r: BuiltinPatchRef) =>
-    !section?.usesSong && props.value.kind === "builtin" && props.value.id === r.id;
+  const on = (r: DeepReadonly<PatchRef>) =>
+    !section?.usesSong && props.value.kind === r.kind && props.value.id === r.id;
   return (
     <Sheet title={titleFor(SOUND_TITLES[props.role], section)} onClose={props.onClose}>
       <div className="list" role="group" aria-label={SOUND_TITLES[props.role]}>
         <SongDefaultRow section={section} />
-        {builtinSounds(props.role).map((r) => (
+        {props.options.map((r) => (
           <button
-            key={r.id}
+            key={`${r.kind}-${r.id}`}
             type="button"
             className={cx("row", on(r) && "on")}
             aria-pressed={on(r)}
             onClick={() => props.onPick(r)}
           >
-            <b>{SOUND_LABELS[r.id].name}</b>
-            <small>{SOUND_LABELS[r.id].description}</small>
+            <b>{soundLabel(r).name}</b>
+            <small>{soundLabel(r).description}</small>
           </button>
         ))}
       </div>
@@ -250,11 +269,11 @@ export function GroovePicker(props: GroovePickerProps) {
   );
 }
 
-/** What "+ change" can give a section its own of. */
-export type SectionChange = "tempo" | "chords" | "bass";
-
 const CHANGES: Record<SectionChange, { label: string; hint: string }> = {
   tempo: { label: "♩ Tempo", hint: "A faster or slower section" },
+  meter: { label: "Meter", hint: "Another time signature, like 3/4" },
+  swing: { label: "Swing", hint: "Straight or swung eighths" },
+  voicing: { label: "🎵 Voicing", hint: "How the chords move" },
   chords: { label: "🎹 Chord sound", hint: "Another sound for the chords" },
   bass: { label: "🎸 Bass sound", hint: "Another sound for the bass" },
 };
@@ -263,12 +282,16 @@ const CHANGES: Record<SectionChange, { label: string; hint: string }> = {
 export function SectionChangeSheet(props: {
   name: string;
   options: readonly SectionChange[];
+  /** A backing section's grooves are on its card. */
+  grooves: boolean;
   onPick: (change: SectionChange) => void;
   onClose: () => void;
 }) {
   return (
     <Sheet title={`Change · ${props.name}`} onClose={props.onClose}>
-      <p className="d-sub">Drums and bass grooves are on the card. Pick what else to change.</p>
+      <p className="d-sub">
+        {props.grooves && "Drums and bass grooves are on the card. "}Pick what to change.
+      </p>
       <div className="list" role="group" aria-label="Settings">
         {props.options.map((c) => (
           <button key={c} type="button" className="row" onClick={() => props.onPick(c)}>
@@ -278,6 +301,128 @@ export function SectionChangeSheet(props: {
         ))}
       </div>
       <Where>{where(props.name)}</Where>
+    </Sheet>
+  );
+}
+
+/** A meter to change to (`undefined`: the section's back to the song's) and what it cuts. */
+interface PendingMeter {
+  meter: Meter | undefined;
+  text: string;
+  cuts: SectionCut[];
+}
+
+/**
+ * A song's meter, or a section's. Sections keep their bars; a meter with shorter bars
+ * cuts what's past each bar's new end, so a pick that would cut asks first, naming
+ * what goes.
+ */
+export function MeterSheet(props: {
+  value: DeepReadonly<Meter>;
+  /** What picking `meter` would cut (nothing: it's applied at once). */
+  cutsFor: (meter: Meter | undefined) => SectionCut[];
+  onPick: (meter: Meter | undefined) => void;
+  onClose: () => void;
+  section?: ForSection | undefined;
+}) {
+  const { section } = props;
+  const [pending, setPending] = useState<PendingMeter>();
+  const ask = (meter: Meter | undefined, text: string) => {
+    const cuts = props.cutsFor(meter);
+    if (cuts.length === 0) {
+      setPending(undefined);
+      props.onPick(meter);
+    } else setPending({ meter, text, cuts });
+  };
+  const on = (m: Meter) => !section?.usesSong && sameMeter(m, props.value);
+  return (
+    <Sheet title={titleFor("Meter", section)} onClose={props.onClose}>
+      {pending && (
+        <div className="confirm" role="group" aria-label="Confirm meter">
+          <span className="sp">{meterCutText(pending.text, pending.cuts)}</span>
+          <button
+            type="button"
+            className="chipbtn danger"
+            onClick={() => {
+              props.onPick(pending.meter);
+              setPending(undefined);
+            }}
+          >
+            Change to {pending.text}
+          </button>
+          <button type="button" className="chipbtn" onClick={() => setPending(undefined)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      <div className="list" role="group" aria-label="Meter">
+        <SongDefaultRow
+          section={
+            section && { ...section, onSongDefault: () => ask(undefined, section.songValue) }
+          }
+        />
+      </div>
+      <div className="meters" role="group" aria-label="Meters">
+        {meterChoices(props.value).map((m) => (
+          <button
+            key={meterText(m)}
+            type="button"
+            className={cx("chipbtn", on(m) && "on")}
+            aria-pressed={on(m)}
+            onClick={() => ask(m, meterText(m))}
+          >
+            {meterText(m)}
+          </button>
+        ))}
+      </div>
+      <p className="d-sub">
+        Sections keep their bars. Shorter bars drop what's past each bar's new end. {NEXT_BAR}
+      </p>
+      <Where>{where(section?.name)}</Where>
+    </Sheet>
+  );
+}
+
+/** A song's swing, or a section's: the presets, and a slider for any amount. */
+export function SwingSheet(props: {
+  value: Swing;
+  onPick: (swing: Swing) => void;
+  onClose: () => void;
+  section?: ForSection | undefined;
+}) {
+  const { section } = props;
+  const on = (amount: Swing) => !section?.usesSong && amount === props.value;
+  return (
+    <Sheet title={titleFor("Swing", section)} onClose={props.onClose}>
+      <div className="list" role="group" aria-label="Swing">
+        <SongDefaultRow section={section} />
+        {SWING_PRESETS.map((p) => (
+          <button
+            key={p.name}
+            type="button"
+            className={cx("row", on(p.amount) && "on")}
+            aria-pressed={on(p.amount)}
+            onClick={() => props.onPick(p.amount)}
+          >
+            <b>{p.name}</b>
+            <small>{p.amount === 0 ? "Even eighths" : `${Math.round(p.amount * 100)}%`}</small>
+          </button>
+        ))}
+      </div>
+      <output className="tempo-val tnum" aria-live="polite">
+        {swingText(props.value)}
+      </output>
+      <input
+        type="range"
+        className="tempo-range"
+        aria-label="Swing amount"
+        min={0}
+        max={100}
+        value={Math.round(props.value * 100)}
+        onChange={(e) => props.onPick(Number(e.target.value) / 100)}
+      />
+      <p className="d-sub">Swing delays the off-beat eighths: 100% is a triplet feel. {NEXT_BAR}</p>
+      <Where>{where(section?.name)}</Where>
     </Sheet>
   );
 }

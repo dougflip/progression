@@ -1155,6 +1155,21 @@ textarea.text {
   font-weight: 600;
   white-space: nowrap;
 }
+/* The meter sheet: every common meter as a chip. */
+.meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr));
+  gap: 0.45rem;
+  margin: 0.8rem 0;
+}
+.meters .chipbtn {
+  min-height: 44px;
+  justify-content: center;
+}
+.sheet .confirm {
+  margin-bottom: 0.8rem;
+}
+
 /* Phone: the keypad docks at the bottom while a chord is selected. */
 .kp-dock {
   position: sticky;
@@ -1281,6 +1296,13 @@ textarea.text {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: 2rem;
+  }
+  /* A song's sections have no keypad: the cards keep the studio's width. */
+  .st-body:has(.st-sections.no-dock) {
+    max-width: 760px;
+  }
+  .st-sections.no-dock {
+    display: block;
   }
   .kp-dock {
     top: 4.5rem;

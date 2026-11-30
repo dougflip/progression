@@ -28,6 +28,7 @@ import { randomId, type DeepReadonly, type NonEmpty } from "../model/types";
 import {
   addItem,
   addRecordedTake,
+  addSectionCopy,
   cleanTitle,
   copyTitle,
   currentItem,
@@ -55,7 +56,7 @@ import { readImport, readLink, SHARE_PARAM, type Incoming } from "../storage/sha
 import { engine, setOpenItem, toSource } from "./appEngine";
 import { copyDocForItem, deleteItemAudio, deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
 import { browserCanRecord, looper, record, setLooperItem, setLooperPrefs } from "./appLooper";
-import { StudioSheets, useStudioSections, type StudioSheet } from "./appStudio";
+import { STUDIO_SHEETS, StudioSheets, useStudioSections, type StudioSheet } from "./appStudio";
 import { LibrarySheet } from "./library/LibrarySheet";
 import { noticeView, saveErrorText, storeErrorText, type AppNotice } from "./library/messages";
 import { BROWSER_SHARE, ShareSheet } from "./library/ShareSheet";
@@ -133,6 +134,9 @@ type Sheet =
   | { kind: "library"; now: number }
   | { kind: "share" }
   | StudioSheet;
+
+const isStudioSheet = (sheet: Sheet): sheet is StudioSheet =>
+  (STUDIO_SHEETS as readonly string[]).includes(sheet.kind);
 
 /** Home (playing) or the studio (creating). Playback carries on across both. */
 type Screen = "stage" | "studio";
@@ -429,6 +433,7 @@ export function App() {
   // ── The studio ──────────────────────────────────────────────────────────────
   const studio = useStudioSections({
     doc: item.doc,
+    itemId: item.id,
     keyName: view.key,
     sounding:
       playing && playback.chordIndex !== undefined
@@ -446,6 +451,7 @@ export function App() {
       setNotice({ kind: "composer", title: doc.title, from });
       window.scrollTo(0, 0);
     },
+    onSectionCopy: (copy) => setLibrary((l) => addSectionCopy(l, copy, Date.now())),
   });
 
   return (
@@ -511,6 +517,8 @@ export function App() {
           onGroove={(part) => setSheet({ kind: "groove", part })}
           onVoicing={() => setSheet({ kind: "voicing" })}
           onSound={(role) => setSheet({ kind: "sound", role })}
+          onMeter={() => setSheet({ kind: "meter" })}
+          onSwing={() => setSheet({ kind: "swing" })}
           sections={studio.sections}
           notice={notice && noticeView(notice)}
           onDismissNotice={() => setNotice(undefined)}
@@ -567,11 +575,7 @@ export function App() {
           onClose={close}
         />
       )}
-      {(sheet.kind === "tempo" ||
-        sheet.kind === "voicing" ||
-        sheet.kind === "sound" ||
-        sheet.kind === "groove" ||
-        sheet.kind === "change") && (
+      {isStudioSheet(sheet) && (
         <StudioSheets
           sheet={sheet}
           doc={item.doc}

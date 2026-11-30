@@ -43,3 +43,13 @@ export function builtinSounds(role: Role): BuiltinPatchRef[] {
     .filter((id) => BUILTIN_PATCH_ROLE[id] === role)
     .map((id) => ({ kind: "builtin", id }));
 }
+
+/** A sound's name and a line about it, for pickers. */
+export function soundLabel(ref: DeepReadonly<PatchRef>): SoundLabel {
+  switch (ref.kind) {
+    case "builtin":
+      return SOUND_LABELS[ref.id];
+    case "custom":
+      return { name: soundName(ref), description: "This song's own sound" };
+  }
+}

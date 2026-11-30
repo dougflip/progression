@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { BackingTrack, Song, type SectionId } from "../model/schema";
+import { BackingTrack, Song, type PatchId, type SectionId, type TakeId } from "../model/schema";
 import { blankSong } from "./blank";
 import {
   addSection,
   appendToOrder,
   deleteSection,
+  duplicateSection,
+  sectionCopyName,
+  setSectionMeter,
+  setSectionSwing,
+  setSectionVoicing,
+  setSongMeter,
+  setSwing,
   moveGroup,
   orderGroups,
   renameSection,
@@ -258,5 +265,123 @@ describe("song order", () => {
     expect(appendToOrder(order, sid("c")).at(-1)).toBe("c");
     expect(setArrangement(bt, [sid("b"), sid("a"), sid("b")]).arrangement).toEqual(["b", "a", "b"]);
     expect(() => setArrangement(bt, [sid("zz")])).toThrow();
+  });
+});
+
+describe("song sections", () => {
+  const song = Song.parse({ ...generateSong(bt, STYLES), title: "Song" });
+  const a = "a" as SectionId;
+  const valid = (doc: unknown) => expect(Song.safeParse(doc).error).toBeUndefined();
+  const take = {
+    id: "t1" as TakeId,
+    name: "Take 1",
+    bars: 1,
+    gain: 1,
+    recorded: { key: "C", tempo: 100, meter: { beatsPerBar: 4, beatUnit: 4 } },
+  } as const;
+  const withTake = Song.parse({
+    ...song,
+    sections: song.sections.map((s) => (s.id === a ? { ...s, loops: [take] } : s)),
+  });
+
+  it("rename, add (empty, 4 bars, in the song's meter, at the end of the order) and delete", () => {
+    expect(renameSection(song, a, " Intro ").sections[0].name).toBe("Intro");
+    const added = addSection(song, "n" as SectionId);
+    valid(added);
+    expect(added.sections.at(-1)).toEqual({
+      id: "n",
+      name: "Section 3",
+      bars: 4,
+      overrides: {},
+      chords: [],
+      drums: {},
+      parts: { bass: [] },
+      loops: [],
+    });
+    expect(added.arrangement.at(-1)).toBe("n");
+    const gone = deleteSection(added, a);
+    valid(gone);
+    expect(gone.arrangement).not.toContain(a);
+  });
+
+  it("duplicate: a copy after the original, not in the song order, its takes under new ids", () => {
+    const r = duplicateSection(withTake, a, "c" as SectionId, () => "t2" as TakeId);
+    valid(r.doc);
+    expect(r.doc.sections.map((s) => s.id)).toEqual(["a", "c", "b"]);
+    const copy = r.doc.sections[1]!;
+    expect(copy.name).toBe("A copy");
+    expect(copy.chords).toEqual(withTake.sections[0].chords);
+    expect(copy.loops.map((t) => t.id)).toEqual(["t2"]);
+    expect(r.copies).toEqual([{ from: "t1", to: "t2" }]);
+    expect(r.doc.arrangement).toEqual(withTake.arrangement);
+    // A take given no new id is left out of the copy.
+    const none = duplicateSection(withTake, a, "c" as SectionId, () => undefined);
+    expect(none.doc.sections[1]!.loops).toEqual([]);
+    expect(none.copies).toEqual([]);
+    expect(sectionCopyName("x".repeat(40))).toHaveLength(40);
+  });
+
+  it("duplicate works on backing tracks too", () => {
+    const r = duplicateSection(bt, a, "c" as SectionId, () => undefined);
+    expect(BackingTrack.safeParse(r.doc).error).toBeUndefined();
+    expect(r.doc.sections[1]).toMatchObject({ id: "c", name: "A copy", progression: "I IV" });
+  });
+
+  it("tempo, voicing, swing and sounds: overrides set, then back to the song's", () => {
+    let s = setSectionTempo(song, a, 90);
+    s = setSectionVoicing(s, a, "root");
+    s = setSectionSwing(s, a, 0.33);
+    s = setSectionSound(s, a, "chords", { kind: "builtin", id: "piano-v1" });
+    valid(s);
+    expect(s.sections[0].overrides).toEqual({
+      tempo: 90,
+      voicing: "root",
+      swing: 0.33,
+      instruments: { chords: { kind: "builtin", id: "piano-v1" } },
+    });
+    s = setSectionTempo(s, a, undefined);
+    s = setSectionVoicing(s, a, undefined);
+    s = setSectionSwing(s, a, undefined);
+    s = setSectionSound(s, a, "chords", undefined);
+    expect(s.sections[0].overrides).toEqual({});
+  });
+
+  it("sounds: a song may play its own patches; a backing track may not", () => {
+    const custom = { kind: "custom", id: "lead" as PatchId } as const;
+    expect(setSound(song, "chords", custom).instruments.chords).toEqual(custom);
+    expect(setSectionSound(song, a, "bass", custom).sections[0].overrides.instruments).toEqual({
+      bass: custom,
+    });
+    expect(() => setSound(bt, "chords", custom)).toThrow(/built-in/);
+    expect(() => setSectionSound(bt, a, "chords", custom)).toThrow(/built-in/);
+  });
+
+  it("song swing and meter; a meter change cuts sections that follow it and says what", () => {
+    expect(setSwing(song, 0.66).defaults.swing).toBe(0.66);
+    const own = setSectionMeter(song, "b" as SectionId, { beatsPerBar: 4, beatUnit: 4 }).song;
+    const r = setSongMeter(own, { beatsPerBar: 3, beatUnit: 4 });
+    valid(r.song);
+    expect(r.song.defaults.meter).toEqual({ beatsPerBar: 3, beatUnit: 4 });
+    // "b" has its own 4/4: untouched. "a" lost what was on beat 4.
+    expect(r.song.sections[1]).toEqual(own.sections[1]);
+    expect(r.cuts.map((c) => c.sectionId)).toEqual(["a"]);
+    expect(r.cuts[0]!.cut.hits).toBeGreaterThan(0);
+    // Back to 4/4: nothing more to cut.
+    expect(setSongMeter(r.song, { beatsPerBar: 4, beatUnit: 4 }).cuts).toEqual([]);
+  });
+
+  it("a section's meter, and back to the song's, re-meter that section only", () => {
+    const r = setSectionMeter(song, a, { beatsPerBar: 3, beatUnit: 4 });
+    valid(r.song);
+    expect(r.song.sections[0].overrides.meter).toEqual({ beatsPerBar: 3, beatUnit: 4 });
+    expect(r.song.sections[1]).toEqual(song.sections[1]);
+    expect(r.cuts.map((c) => c.name)).toEqual(["A"]);
+    const back = setSectionMeter(r.song, a, undefined);
+    valid(back.song);
+    expect(back.song.sections[0].overrides.meter).toBeUndefined();
+    expect(back.cuts).toEqual([]);
+    // The same meter as the song's, set as its own: nothing moves.
+    const same = setSectionMeter(song, a, { beatsPerBar: 4, beatUnit: 4 });
+    expect(same.song.sections[0].chords).toEqual(song.sections[0].chords);
   });
 });
