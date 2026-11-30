@@ -134,7 +134,7 @@ test("v2 studio - tempo: steps change the song tempo shown on the stage", async 
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const keypad = (page: Page) => page.getByRole("group", { name: "Chord keypad" });
-const order = (page: Page) => page.getByRole("group", { name: "Song order" });
+const order = (page: Page) => page.getByRole("group", { name: "Song order", exact: true });
 
 test("v2 studio - change a chord with the keypad while playing; the stage shows it", async ({
   page,
