@@ -4,14 +4,14 @@ Piano and electric bass (backingTrack) · keys F
 arrangement: 0:Verse 1:Chorus
 
 [arr 0] Verse · lap 0 key F · 4 bars of 192 ticks
-  settings: style=pop drums=simple bass=busy tempo=96 voicing=voice-lead instruments(chords=piano-v1 bass=bass-electric-v1 drums=kit-v1)
+  settings: drumsStyle=pop bassStyle=pop drums=simple bass=busy tempo=96 voicing=voice-lead instruments(chords=piano-v1 bass=bass-electric-v1 drums=kit-v1)
   chip #0 I        F         bars 0
   chip #1 vi       Dm        bars 1
   chip #2 IV       Bb        bars 2
   chip #3 V        C         bars 3
 
 [arr 1] Chorus · lap 0 key F · 4 bars of 192 ticks
-  settings: style=pop drums=simple bass=busy tempo=96 voicing=voice-lead instruments(chords=epiano-fm-v1 • bass=bass-electric-v1 drums=kit-v1)
+  settings: drumsStyle=pop bassStyle=pop drums=simple bass=busy tempo=96 voicing=voice-lead instruments(chords=epiano-fm-v1 • bass=bass-electric-v1 drums=kit-v1)
   chip #0 IV       Bb        bars 0
   chip #1 V        C         bars 1
   chip #2 iii      Am        bars 2

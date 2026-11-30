@@ -6,6 +6,9 @@
  * phrase for the chord sounding at that bar (`major` or `minor` by its quality).
  * Instruments (built-ins only) become the song's instruments and section
  * overrides; a role the recipe leaves out plays its default.
+ *
+ * Drums and bass each have a style: `drumsStyle` / `bassStyle`, else `style`, the
+ * section's before the track's (`partStyle`).
  */
 
 import {
@@ -20,6 +23,7 @@ import {
   type LoopTake,
   type SectionSeed,
   type Song,
+  type StyleRef,
 } from "../model/schema";
 import { freezeInDev, type DeepReadonly } from "../model/types";
 import { parseProgression } from "./numerals";
@@ -32,6 +36,57 @@ type R<T> = DeepReadonly<T>;
 const FOUR_FOUR = { beatsPerBar: 4, beatUnit: 4 } as const;
 const BAR = 4 * PPQ;
 
+/** The style fields a part's style is resolved from (a track, a section or a seed). */
+interface PartStyles {
+  style?: R<StyleRef> | undefined;
+  drumsStyle?: R<StyleRef> | undefined;
+  bassStyle?: R<StyleRef> | undefined;
+}
+
+export type GroovePart = "drums" | "bass";
+
+/** One part's own style field on `on`, if it sets one: `drumsStyle` / `bassStyle`, else `style`. */
+export function ownPartStyle(on: R<PartStyles>, part: GroovePart): R<StyleRef> | undefined {
+  switch (part) {
+    case "drums":
+      return on.drumsStyle ?? on.style;
+    case "bass":
+      return on.bassStyle ?? on.style;
+  }
+}
+
+/** The style a part plays: the section's (if it sets one), else the track's. */
+export function partStyle(
+  track: R<PartStyles & { style: StyleRef }>,
+  section: R<PartStyles> | undefined,
+  part: GroovePart,
+): R<StyleRef> {
+  return (section && ownPartStyle(section, part)) ?? ownPartStyle(track, part)!;
+}
+
+/**
+ * A backing section's seed. `style` is the one it used before parts could differ;
+ * a part's style is added only when it differs, so older docs make the same seeds.
+ */
+export function backingSeed(
+  bt: R<BackingTrack>,
+  s: R<BackingTrack["sections"][number]>,
+): SectionSeed {
+  const style = s.style ?? bt.style;
+  const seed: SectionSeed = {
+    progression: s.progression,
+    barsPerChord: s.barsPerChord,
+    style: { ...style },
+    drums: s.drums ?? bt.drums,
+    bass: s.bass ?? bt.bass,
+  };
+  const drums = partStyle(bt, s, "drums");
+  const bass = partStyle(bt, s, "bass");
+  if (drums.id !== style.id) seed.drumsStyle = { ...drums };
+  if (bass.id !== style.id) seed.bassStyle = { ...bass };
+  return seed;
+}
+
 /** Chords, drums and bass for one section, from its seed. */
 export function buildSection(
   id: SectionId,
@@ -41,7 +96,8 @@ export function buildSection(
 ): Section {
   const parsed = parseProgression(seed.progression);
   if (!parsed.ok) throw new Error(`invalid progression: ${parsed.errors.join("; ")}`);
-  const style = styles[seed.style.id];
+  const drumsStyle = styles[(seed.drumsStyle ?? seed.style).id];
+  const bassStyle = styles[(seed.bassStyle ?? seed.style).id];
 
   const chords: ChordEvent[] = [];
   const bass: NoteEvent[] = [];
@@ -56,7 +112,7 @@ export function buildSection(
     };
     if (c.bass) chord.bass = c.bass;
     chords.push(chord);
-    const phrase = style.bass[seed.bass][MINORISH[c.quality] ? "minor" : "major"];
+    const phrase = bassStyle.bass[seed.bass][MINORISH[c.quality] ? "minor" : "major"];
     for (let b = bar; b < bar + bars; b++) {
       for (const n of phrase) bass.push({ ...n, start: b * BAR + n.start });
     }
@@ -64,7 +120,7 @@ export function buildSection(
   }
 
   const drums: DrumHits = {};
-  for (const [drum, hits] of Object.entries(style.drums[seed.drums])) {
+  for (const [drum, hits] of Object.entries(drumsStyle.drums[seed.drums])) {
     drums[drum as keyof DrumHits] = Array.from({ length: bar }, (_, b) =>
       hits.map((t) => b * BAR + t),
     ).flat();
@@ -105,14 +161,7 @@ export function generateSong(bt: R<BackingTrack>, styles: Styles): Song {
     instruments: structuredClone({ ...DEFAULT_INSTRUMENTS, ...bt.instruments }) as InstrumentMap,
     patches: {},
     sections: bt.sections.map((s) => {
-      const seed: SectionSeed = {
-        progression: s.progression,
-        barsPerChord: s.barsPerChord,
-        style: { ...(s.style ?? bt.style) },
-        drums: s.drums ?? bt.drums,
-        bass: s.bass ?? bt.bass,
-      };
-      const section = buildSection(s.id, s.name, seed, styles);
+      const section = buildSection(s.id, s.name, backingSeed(bt, s), styles);
       if (s.tempo !== undefined) section.overrides.tempo = s.tempo;
       if (s.instruments) section.overrides.instruments = structuredClone(s.instruments);
       if (s.loops) section.loops = structuredClone(s.loops) as LoopTake[]; // recorded takes ride along

@@ -15,9 +15,9 @@ The user checks back with a coordinator session between chunks to keep the piece
 The chunk that builds each area confirms these with the user, then rewrites `decisions.md` to match:
 
 - **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
-- **No action bar on every screen.** The stage's dock is built (chunk 2); the studio's mini player (■ ▶, what's playing, Done) comes in chunk 4.
-- **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. This replaces "pills live only on the play view". (Chunks 2 and 4.)
-- **Grooves split into a drum part and a bass part**, each picked from presets. Decided: an additive model change (optional per-part styles; `style` stays the default for both). (Chunk 4a.)
+- **No action bar on every screen.** The stage's dock (chunk 2) and the studio's mini player (chunk 4a) are built.
+- **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. Built (chunks 2 and 4a); section overrides on the cards come in 4b.
+- **Grooves split into a drum part and a bass part**, each picked from presets. Built in 4a (`drumsStyle` / `bassStyle`, `style` stays the default for both); in `decisions.md`.
 - **Chord entry by numeral keypad**, which shows each chord's name in the current key. (Chunk 4.)
 
 ## How a chunk session works
@@ -50,7 +50,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 
 **Words and icons**
 
-- One icon per concept, everywhere: ⭐ style · 🥁 drums · 🎸 bass · 🎹 chord sound · 🎵 voicing · ♩ tempo · 🔁 cycle · 🎙 loops · 🎚 Mix · ⚙ settings · ✎ create · ↗ share · 📚 library.
+- One icon per concept, everywhere: ⭐ style · 🥁 drums · 🎸 bass (the groove and the sound; a word says which: "🎸 Bass · Rock simple" vs "🎸 Synth bass") · 🎹 chord sound · 🎵 voicing · ♩ tempo · 🔁 cycle · 🎙 loops · 🎚 Mix · ⚙ settings · ✎ create · ↗ share · 📚 library.
 - Sound names come from one label map (made in chunk 2), never from patch ids.
 - Song-level values are labelled **Song** where a section could override them. A section override is marked (direction A: the accent outline) wherever its value shows.
 - Short, plain sentences.
@@ -73,7 +73,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 1   | Mockup sync                                    | done        |
 | 2   | Skeleton + the stage                           | done        |
 | 3   | Library, links, import, Share                  | done        |
-| 4   | Studio: backing-track editing                  | not started |
+| 4   | Studio: backing-track editing                  | 4a done     |
 | 5   | Loops                                          | not started |
 | 6   | Composer (may split: overview, section editor) | not started |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
@@ -186,7 +186,16 @@ Everything about getting songs in and out: the library, links, import and Share.
 
 The studio from `a-stage.html` (create state; the presets picker) for backing tracks. ✎ on the stage opens it and **Done** returns. It's big, so ship it as two PRs: **4a** (model change, studio shell, song row, grooves and sounds) and **4b** (sections, keypad, song order, Open in composer).
 
-**4a: model first: split grooves (decided).** The drum groove and the bass groove are picked separately, each a style + variant.
+**4a result (done).** Built:
+
+- Model (own commit): optional `drumsStyle` / `bassStyle` on `BackingTrack`, `BackingSection` and `SectionSeed`. A part's style: the section's part style → its `style` → the same on the track (`partStyle`, `ownPartStyle` in `core/generate.ts`). Seeds add a part style only when it differs from `style`, so old docs generate identical songs (scheduled goldens unchanged). `sectionSettings` has `drumsStyle` / `bassStyle` (no `style`). Fixture `backing-split-grooves.json`. Skill and `data-model.md` updated.
+- Core: `core/edit.ts` (`trackGroove`, `setTrackGroove` writing one form, `setTempo`, `setVoicing`, `setSound`, for both doc kinds where it applies); `core/view.ts` adds `grooveText`, `songRowView`, `grooveOptions`, `nowView`; `VARIANT_LABELS` (`styles.ts`), `VOICING_LABELS` (`voicing.ts`), `builtinSounds(role)` (`sounds.ts`).
+- UI: `app/studio/Studio.tsx` (mini player, title or Keep, song row), `StudioSheets.tsx` (tempo, voicing, sound, groove picker). `KeepForm` moved to `app/library/KeepForm.tsx`. ✎ on the stage. `App.tsx` has a `screen` (`stage | studio`).
+- Autosave failures: `saveLibrary` returns a typed `SaveError`; a banner on the stage and the studio until a save works.
+- Decided with the user: field names `drumsStyle` / `bassStyle`; part words on the groove chips ("🥁 Drums · Rock simple", "🎸 Bass · Rock simple") so 🎸 can mean bass for both groove and sound; the stage meta shows "Rock / Funk" when the parts differ.
+- Deviation: songs open the studio too, with the same row minus grooves (title, key, tempo, voicing, sounds), so every item can be renamed.
+
+**4a brief as written: model first: split grooves (decided).** The drum groove and the bass groove are picked separately, each a style + variant.
 
 - Make the change **additively** in its own commit, before any UI.
   - Add optional per-part styles to `BackingTrack` and `BackingSection` (and `SectionSeed`, so Regenerate can reproduce them).
@@ -210,6 +219,8 @@ The studio from `a-stage.html` (create state; the presets picker) for backing tr
 - **Must-do: autosave failures are visible.** `App.tsx` ignores `saveLibrary`'s result today. Show a banner when saving fails (storage full is the likely case) and clear it once a save succeeds. A typed error goes through one text function. This matters before chunk 5: audio is saved before the doc, and a doc that never saved loses its takes at the next startup sweep.
 
 **4b: sections**
+
+Know from 4a: section groove overrides set `drumsStyle` / `bassStyle` on the section (add a `setSectionGroove` beside `setTrackGroove`; decide whether a section's `style` is rewritten the same way). `sectionSettings` already reports each part with its source. The studio's placeholder line ("Editing sections … comes next") goes. The mini player's `nowView` takes the engine's chord index, as the token highlight will.
 
 - **Section cards**: name, bars, section colour, and the chord tokens (numeral and name in the key, a bars badge). The token sounding now is lit, from the engine's `chord` event.
 - **Card overrides**: the grooves, ♩ tempo and sounds, in the accent outline when set. "+ change" adds one; "Song default (_value_)" removes it.
@@ -265,4 +276,8 @@ Add questions found during a chunk here, with the chunk number.
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
 - (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
+- (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Add one?
+- (4a) The studio's Key chip works while cycling (the cycle starts from it); the stage hides its key picker then. Fine, or match the stage?
+- (4a) The groove drawing puts a hit that starts off the 16th grid (none in today's styles) in the 16th it starts in.
+- (4a) "+ New song" still opens on the stage. Open it in the studio now that it exists, or wait for the composer? (chunk 4b or 6)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).

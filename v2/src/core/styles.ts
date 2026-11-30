@@ -186,6 +186,9 @@ export const STYLE_LABELS: Record<BuiltinStyleId, string> = {
   britpop: "Britpop",
 };
 
+/** What the UI calls each variant. */
+export const VARIANT_LABELS: Record<Variant, string> = { simple: "Simple", busy: "Busy" };
+
 function hits(steps: string): number[] {
   return [...steps].flatMap((c, i) => (c === "x" ? [i * STEP] : []));
 }

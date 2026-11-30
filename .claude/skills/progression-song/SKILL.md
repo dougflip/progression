@@ -152,11 +152,16 @@ transpose them. Never write absolute chord names (C7) in a doc.
   - `style: { "kind": "builtin", "id": … }`. The ids are `pop`, `funk`, `ballad`,
     `rock`, `shuffle`, `funk16` and `britpop`.
   - `drums` and `bass`: `simple` or `busy`.
+  - Optional `drumsStyle` / `bassStyle` (same shape as `style`): a different style
+    for just that part, e.g. rock drums under a funk bass line. Left out, the part
+    plays `style`.
   - `voicing`: `voice-lead-loop` is v1's feel.
   - Optional `instruments` (built-ins only): see Sounds.
 - **Section** fields:
   - `id`, `name`, `progression`, `barsPerChord`.
-  - Optional overrides: `style`, `drums`, `bass`, `tempo`, `instruments`.
+  - Optional overrides: `style`, `drums`, `bass`, `drumsStyle`, `bassStyle`,
+    `tempo`, `instruments`. A part's style is the section's `drumsStyle`/`bassStyle`,
+    else its `style`, else the same on the track.
   - A generated section is at most 64 bars.
 
 ## Practice (optional)

@@ -3,7 +3,13 @@
  * sound through here, never by its patch id.
  */
 
-import type { BuiltinPatchId, PatchRef } from "../model/schema";
+import {
+  BUILTIN_PATCH_ROLE,
+  type BuiltinPatchId,
+  type BuiltinPatchRef,
+  type PatchRef,
+  type Role,
+} from "../model/schema";
 import type { DeepReadonly } from "../model/types";
 
 export interface SoundLabel {
@@ -29,4 +35,11 @@ export function soundName(ref: DeepReadonly<PatchRef>): string {
     case "custom":
       return `${ref.id} (custom)`;
   }
+}
+
+/** The built-in sounds a role can play, in the label map's order (what pickers offer). */
+export function builtinSounds(role: Role): BuiltinPatchRef[] {
+  return (Object.keys(SOUND_LABELS) as BuiltinPatchId[])
+    .filter((id) => BUILTIN_PATCH_ROLE[id] === role)
+    .map((id) => ({ kind: "builtin", id }));
 }

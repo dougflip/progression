@@ -2,6 +2,7 @@
  * Text for the library's typed outcomes: one exhaustive switch per type.
  */
 
+import type { SaveError } from "../../storage/local";
 import type { StoreError } from "../../storage/loopStore";
 import type { IncomingProblem } from "../../storage/share";
 import { assertNever } from "../../model/types";
@@ -37,6 +38,18 @@ export function storeErrorText(error: StoreError): string {
       return `Recordings can't be reached on this device (${error.message}).`;
     case "failed":
       return `Copying the recordings failed (${error.message}).`;
+    default:
+      return assertNever(error);
+  }
+}
+
+/** Why autosave failed. Shown until a save works again. */
+export function saveErrorText(error: SaveError): string {
+  switch (error.kind) {
+    case "quotaExceeded":
+      return "Your changes can't be saved: this device's storage is full. Delete items you don't need, or your latest changes are lost when the page reloads.";
+    case "failed":
+      return `Your changes can't be saved on this device (${error.message}). They're lost when the page reloads.`;
     default:
       return assertNever(error);
   }

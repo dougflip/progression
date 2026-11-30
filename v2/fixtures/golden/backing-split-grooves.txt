@@ -1,0 +1,89 @@
+# backing-split-grooves: 8 bars from the top (advance forced to auto)
+
+bar 1 · Verse [arr 0] bar 1/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 i           Am        A3 A4 C5 E5        pad-v1
+  bass   0       +24      A2    bass-v1
+  bass   36      +24      A2    bass-v1
+  bass   72      +24      A2    bass-v1
+  bass   108     +24      C3    bass-v1
+  bass   132     +24      A2    bass-v1
+  bass   156     +24      C3    bass-v1
+  bass   180     +12      A2    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → A4 C5 E5
+bar 2 · Verse [arr 0] bar 2/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 iv          Dm        D3 F4 A4 D5        pad-v1
+  bass   0       +24      D2    bass-v1
+  bass   36      +24      D2    bass-v1
+  bass   72      +24      D2    bass-v1
+  bass   108     +24      F2    bass-v1
+  bass   132     +24      D2    bass-v1
+  bass   156     +24      F2    bass-v1
+  bass   180     +24      D2    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 D5
+bar 3 · Bridge [arr 1] bar 1/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 bVI         F         F3 F4 A4 C5        pad-v1
+  bass   0       +24      F2    bass-v1
+  bass   96      +24      C3    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 C5
+bar 4 · Bridge [arr 1] bar 2/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 bVII        G         G3 G4 B4 D5        pad-v1
+  bass   0       +24      G2    bass-v1
+  bass   96      +24      D3    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → G4 B4 D5
+bar 5 · Outro [arr 2] bar 1/1 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 i           Am        A3 A4 C5 E5        pad-v1
+  bass   0       +24      A2    bass-v1
+  bass   72      +24      E3    bass-v1
+  bass   120     +24      A2    bass-v1
+  bass   144     +24      A2    bass-v1
+  bass   168     +24      C3    bass-v1
+  kick     0 72 120                                 kit-v1
+  hat      0 24 48 72 96 120 144 168 180            kit-v1
+  snare    48 144 180                               kit-v1
+  voicing → A4 C5 E5
+bar 6 · Verse [arr 0] bar 1/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 i           Am        A3 A4 C5 E5        pad-v1
+  bass   0       +24      A2    bass-v1
+  bass   36      +24      A2    bass-v1
+  bass   72      +24      A2    bass-v1
+  bass   108     +24      C3    bass-v1
+  bass   132     +24      A2    bass-v1
+  bass   156     +24      C3    bass-v1
+  bass   180     +12      A2    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → A4 C5 E5
+bar 7 · Verse [arr 0] bar 2/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #1 iv          Dm        D3 F4 A4 D5        pad-v1
+  bass   0       +24      D2    bass-v1
+  bass   36      +24      D2    bass-v1
+  bass   72      +24      D2    bass-v1
+  bass   108     +24      F2    bass-v1
+  bass   132     +24      D2    bass-v1
+  bass   156     +24      F2    bass-v1
+  bass   180     +24      D2    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 D5
+bar 8 · Bridge [arr 1] bar 1/2 · lap 0 key A · 104 bpm 4/4 (192 ticks)
+  chord  0       +192     #0 bVI         F         F3 F4 A4 C5        pad-v1
+  bass   0       +24      F2    bass-v1
+  bass   96      +24      C3    bass-v1
+  kick     0 72 96                                  kit-v1
+  hat      0 24 48 72 96 120 144 168                kit-v1
+  snare    48 144                                   kit-v1
+  voicing → F4 A4 C5

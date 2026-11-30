@@ -83,8 +83,9 @@ function Settings({ settings }: { settings: SectionSettings }) {
   const items: [string, string, Setting<unknown>][] =
     settings.kind === "backingTrack"
       ? [
-          ["⭐", STYLE_LABELS[settings.style.value.id], settings.style],
+          ["🥁", STYLE_LABELS[settings.drumsStyle.value.id], settings.drumsStyle],
           ["🥁", settings.drums.value, settings.drums],
+          ["🎸", STYLE_LABELS[settings.bassStyle.value.id], settings.bassStyle],
           ["🎸", settings.bass.value, settings.bass],
           ["♩", `${settings.tempo.value}`, settings.tempo],
           ["🎵", settings.voicing.value, settings.voicing],
