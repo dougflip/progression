@@ -109,15 +109,16 @@ function setup(
   const store = options.store ?? openLoopStore(new IDBFactory());
   const timers: { time: number; fn: () => void }[] = [];
   const events: LooperEvent[] = [];
+  const open = { itemId: "item" as ItemId, song: SONG as EngineSource["song"] };
   const source = (): EngineSource => ({
-    song: SONG,
+    song: open.song,
     practice: options.practice ?? DEFAULT_PRACTICE,
   });
   const looper = makeLooper({
     engine: engine.engine,
     source,
     store,
-    itemId: "item" as ItemId,
+    itemId: () => open.itemId,
     openMic: () => mic.mic,
     now: () => 0,
     at: (time, fn) => void timers.push({ time, fn }),
@@ -135,7 +136,7 @@ function setup(
     for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
   };
   const states = () => events.filter((e) => e.type === "state").map((e) => e.state.kind);
-  return { engine, mic, store, looper, events, advance, states };
+  return { engine, mic, store, looper, events, advance, states, open };
 }
 
 describe("looper", () => {
@@ -157,6 +158,7 @@ describe("looper", () => {
     const recorded = t.events.find((e) => e.type === "recorded");
     expect(recorded).toEqual({
       type: "recorded",
+      itemId: "item",
       sectionId: "verse",
       take: {
         id: "take-1",
@@ -170,6 +172,23 @@ describe("looper", () => {
     expect(stored).toMatchObject({
       ok: true,
       value: { kind: "found", audio: { itemId: "item", bar1Ms: 500, takeMs: 4000 } },
+    });
+  });
+
+  it("the take belongs to the item open when it was armed", async () => {
+    const t = setup();
+    await t.looper.record(VERSE);
+    t.engine.bar("verse", 0, 10);
+    // Another item opens mid-pass (the app stops playback first; the looper doesn't rely on it).
+    t.open.itemId = "other" as ItemId;
+    t.open.song = { ...SONG, sections: [] } as unknown as EngineSource["song"];
+    await t.advance(20);
+    expect(t.events.find((e) => e.type === "recorded")).toMatchObject({
+      itemId: "item",
+      take: { name: "Take 1" },
+    });
+    expect(await t.store.get("take-1" as never)).toMatchObject({
+      value: { audio: { itemId: "item" } },
     });
   });
 

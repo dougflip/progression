@@ -28,19 +28,14 @@ import {
 } from "../core/looper";
 import { makeBrowserLooper } from "../engine/looper";
 import { BENCH_DB_NAME, openLoopStore, requestPersistence } from "../storage/loopStore";
-import {
-  loadLooperPrefs,
-  loadSavedEntries,
-  saveEntries,
-  saveLooperPrefs,
-  savedTakeIds,
-  type LooperPrefs,
-} from "./benchStore";
+import { loadPrefs, savePrefs } from "../storage/local";
+import { loadSavedEntries, saveEntries, savedTakeIds } from "./benchStore";
 import { LooperPanel } from "./player/Looper";
 import { useLooper } from "./useLooper";
 import type { EngineSource, PlayScope } from "../model/runtime";
 import {
   DEFAULT_LEVELS,
+  type AppPrefs,
   type Doc,
   type ItemId,
   type Mix,
@@ -106,13 +101,14 @@ void loopStore.sweep(savedTakeIds(SAVED)).then((r) => {
   if (!r.ok) console.warn("looper: couldn't sweep the loop store", r.error);
 });
 void requestPersistence();
-let looperPrefs: LooperPrefs = loadLooperPrefs();
-engine.setLoopOffsetMs(looperPrefs.offsetMs);
+// The app's device prefs: the loop offset is one setting per device.
+let looperPrefs: AppPrefs = loadPrefs(localStorage);
+engine.setLoopOffsetMs(looperPrefs.loopOffsetMs);
 const looper = makeBrowserLooper({
   engine,
   source: () => toSource(playingEntry.env),
   store: loopStore,
-  itemId: "bench" as ItemId,
+  itemId: () => "bench" as ItemId,
   silenceWhileRecording: () => looperPrefs.silenceWhileRecording,
 });
 engine.setMutes((playingEntry.env.practice ?? DEFAULT_PRACTICE).mutes);
@@ -133,7 +129,7 @@ export function Bench() {
   const playback = usePlayback(engine);
   const { transport } = playback;
   const looperView = useLooper(looper);
-  const [prefs, setPrefs] = useState<LooperPrefs>(looperPrefs);
+  const [prefs, setPrefs] = useState<AppPrefs>(looperPrefs);
 
   // Entries that differ from their fixture are saved (so takes survive a reload).
   useEffect(() => {
@@ -189,11 +185,11 @@ export function Bench() {
   function updateDoc(doc: Doc) {
     replaceEntry({ ...current, env: { ...current.env, doc } });
   }
-  function updatePrefs(next: LooperPrefs) {
+  function updatePrefs(next: AppPrefs) {
     looperPrefs = next;
     setPrefs(next);
-    saveLooperPrefs(next);
-    engine.setLoopOffsetMs(next.offsetMs);
+    savePrefs(localStorage, next);
+    engine.setLoopOffsetMs(next.loopOffsetMs);
   }
   /** Removes the take from the doc first, then its audio (a failed delete is swept later). */
   function deleteTake(sectionId: SectionId, id: TakeId) {
@@ -289,7 +285,7 @@ export function Bench() {
             warnings: takeWarnings(take, toSource(current.env), view.section.id),
             problem: playback.loopProblems.get(take.id),
           }))}
-          offsetMs={prefs.offsetMs}
+          offsetMs={prefs.loopOffsetMs}
           silenceWhileRecording={prefs.silenceWhileRecording}
           onRecord={() => void looper.record(view.section.id)}
           onCancel={() => looper.cancel()}
@@ -297,7 +293,7 @@ export function Bench() {
             updateDoc(updateTake(current.env.doc, view.section.id, id, change))
           }
           onDelete={(id) => deleteTake(view.section.id, id)}
-          onOffset={(offsetMs) => updatePrefs({ ...prefs, offsetMs })}
+          onOffset={(loopOffsetMs) => updatePrefs({ ...prefs, loopOffsetMs })}
           onSilence={(silenceWhileRecording) => updatePrefs({ ...prefs, silenceWhileRecording })}
         />
 

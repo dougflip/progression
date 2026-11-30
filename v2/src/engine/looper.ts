@@ -45,8 +45,11 @@ export type RecordError =
 
 export type LooperEvent =
   | { type: "state"; state: LooperState }
-  /** Audio is saved: add `take` to the section (`addTake`). */
-  | { type: "recorded"; sectionId: SectionId; take: LoopTake }
+  /**
+   * Audio is saved: add `take` to the section (`addTake`) of `itemId`, the item that
+   * was open when recording started.
+   */
+  | { type: "recorded"; itemId: ItemId; sectionId: SectionId; take: LoopTake }
   | { type: "error"; error: RecordError };
 
 /** Mic capture. The browser's is `browserMic`; tests use a fake. */
@@ -85,8 +88,8 @@ export function makeLooper(deps: {
   engine: LooperEngine;
   source: () => EngineSource;
   store: LoopStore;
-  /** The library item the takes belong to. */
-  itemId: ItemId;
+  /** The library item open now: a recording belongs to the one open when it was armed. */
+  itemId: () => ItemId;
   openMic: () => Mic;
   /** Context time now. */
   now: () => number;
@@ -99,7 +102,15 @@ export function makeLooper(deps: {
   const listeners = new Set<(e: LooperEvent) => void>();
   let state: LooperState = { kind: "idle" };
   /** The current attempt; a newer one (or cancel) makes older callbacks no-ops. */
-  let attempt: { mic: Mic; startedAt: number; finish?: () => void } | undefined;
+  let attempt:
+    | {
+        mic: Mic;
+        startedAt: number;
+        itemId: ItemId;
+        /** The doc as the pass started: the new take is named against its takes. */
+        doc?: EngineSource["doc"] | EngineSource["song"];
+      }
+    | undefined;
   const newId = deps.newId ?? randomId;
 
   const currentState = (): LooperState => state;
@@ -143,7 +154,9 @@ export function makeLooper(deps: {
   function startPass(sectionId: SectionId, bar1: number) {
     const current = attempt;
     if (!current) return;
-    const shape = takeShape(deps.source(), sectionId);
+    const src = deps.source();
+    const shape = takeShape(src, sectionId);
+    current.doc = src.doc ?? src.song;
     const endsAt = bar1 + shape.seconds;
     if (deps.silenceWhileRecording()) deps.engine.setSilenced(true);
     setState({ kind: "recording", sectionId, endsAt });
@@ -170,7 +183,7 @@ export function makeLooper(deps: {
     const id = newId() as TakeId;
     const saved = await deps.store.put({
       id,
-      itemId: deps.itemId,
+      itemId: current.itemId,
       blob,
       mimeType: blob.type,
       bar1Ms: (bar1 - current.startedAt) * 1000,
@@ -178,17 +191,15 @@ export function makeLooper(deps: {
     });
     if (!saved.ok) return fail({ kind: "saveFailed", error: saved.error });
 
-    const src = deps.source();
-    const doc = src.doc ?? src.song;
     const take: LoopTake = {
       id,
-      name: nextTakeName(sectionTakes(doc, sectionId)),
+      name: nextTakeName(current.doc ? sectionTakes(current.doc, sectionId) : []),
       bars: shape.bars,
       gain: 1,
       recorded: shape.recorded,
     };
     setState({ kind: "idle" });
-    emit({ type: "recorded", sectionId, take });
+    emit({ type: "recorded", itemId: current.itemId, sectionId, take });
   }
 
   function cancel() {
@@ -219,13 +230,14 @@ export function makeLooper(deps: {
           return assertNever(available);
       }
 
+      const itemId = deps.itemId();
       setState({ kind: "arming", sectionId });
       const mic = deps.openMic();
       const started = await mic.start();
       // State may have changed while the mic opened (cancelled): read it fresh.
       if (currentState().kind !== "arming") return mic.cancel();
       if (!started.ok) return fail(started.error);
-      attempt = { mic, startedAt: started.startedAt };
+      attempt = { mic, startedAt: started.startedAt, itemId };
 
       // Loop the section and play into its bar 1 (from the top of it if not playing).
       deps.engine.setScope({ kind: "section", sectionId });
@@ -312,7 +324,7 @@ export function makeBrowserLooper(options: {
   engine: LooperEngine;
   source: () => EngineSource;
   store: LoopStore;
-  itemId: ItemId;
+  itemId: () => ItemId;
   silenceWhileRecording: () => boolean;
 }): Looper {
   const context = Tone.getContext();

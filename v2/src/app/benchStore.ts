@@ -1,8 +1,9 @@
 /**
  * The bench's saved state (localStorage), until the library exists (Milestone 8):
  * entries that differ from their fixture (recorded takes, practice edits, JSON
- * edits, shared links), and the looper's device settings. Saved entries keep
- * recorded takes across reloads; the loop store's sweep keeps only their audio.
+ * edits, shared links). Saved entries keep recorded takes across reloads; the loop
+ * store's sweep keeps only their audio. The looper's device settings are the app's
+ * `AppPrefs` (one offset per device).
  */
 
 import { docTakeIds } from "../core/looper";
@@ -10,7 +11,6 @@ import { validateEnvelope } from "../model/envelope";
 import type { ShareEnvelope, TakeId } from "../model/schema";
 
 const ENTRIES_KEY = "progression-v2-bench";
-const LOOPER_KEY = "progression-v2-looper";
 
 export type SavedEntry = { name: string; env: ShareEnvelope };
 
@@ -35,22 +35,6 @@ export function saveEntries(entries: readonly SavedEntry[]): void {
 /** Every take the saved entries reference: the loop store keeps exactly these. */
 export function savedTakeIds(entries: readonly SavedEntry[]): Set<TakeId> {
   return new Set(entries.flatMap((e) => docTakeIds(e.env.doc)));
-}
-
-/** Device settings for the looper (AppPrefs.loopOffsetMs once the app has prefs). */
-export type LooperPrefs = { offsetMs: number; silenceWhileRecording: boolean };
-export const DEFAULT_LOOPER_PREFS: LooperPrefs = { offsetMs: 0, silenceWhileRecording: false };
-
-export function loadLooperPrefs(): LooperPrefs {
-  const raw = read(LOOPER_KEY) as Partial<LooperPrefs> | undefined;
-  return {
-    offsetMs: Number.isFinite(raw?.offsetMs) ? raw!.offsetMs! : DEFAULT_LOOPER_PREFS.offsetMs,
-    silenceWhileRecording: raw?.silenceWhileRecording === true,
-  };
-}
-
-export function saveLooperPrefs(prefs: LooperPrefs): void {
-  write(LOOPER_KEY, prefs);
 }
 
 function read(key: string): unknown {
