@@ -7,7 +7,8 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 ## Status
 
 - **Done (merged):** 1 Foundation (#55), 2 Pure core (#56), 3 Engine + bench (#57), 4 Engine complete (#59), 5 Sound (#60), 6 Looper (#61), 7 Agent skill (#62; plus the `crunch-v1` patch, #63).
-- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md` (chunks 1–5 done).
+- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md` (chunks 1–6 done; 7 Polish next).
+- **Next:** 9 Cutover.
 - Update this section when a milestone merges.
 
 ## Ground rules (every milestone)
@@ -121,3 +122,14 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 
 **Tests:** component tests per screen; e2e tests for each chunk's flows (v1's Playwright setup).
 **You'll check:** each chunk on phone and laptop before the next starts.
+
+## 9. Cutover
+
+**Goal:** v2 becomes the app. Starts after M8, once you've used v2 for a while.
+
+- v2 is served at `/progression/`. Decide v1's fate: retire it, or keep it at a fixed path for a while. Decide whether v1's saved data is imported or simply left behind.
+- Service worker and installed-app behaviour move to v2.
+- `docs.html` is rewritten for v2 (the `docs-authoring` skill).
+- Version 2.0.0 (`npm version major`).
+
+**You'll check:** an installed v1 updates cleanly; v2 installs as an app; old links still go somewhere sensible.

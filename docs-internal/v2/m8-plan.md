@@ -68,15 +68,15 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 
 ## Chunks
 
-| #   | Chunk                                          | Status      |
-| --- | ---------------------------------------------- | ----------- |
-| 1   | Mockup sync                                    | done        |
-| 2   | Skeleton + the stage                           | done        |
-| 3   | Library, links, import, Share                  | done        |
-| 4   | Studio: backing-track editing                  | done        |
-| 5   | Loops                                          | done        |
-| 6   | Composer: 6a studio for songs, 6b editor       | done        |
-| 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
+| #   | Chunk                                    | Status      |
+| --- | ---------------------------------------- | ----------- |
+| 1   | Mockup sync                              | done        |
+| 2   | Skeleton + the stage                     | done        |
+| 3   | Library, links, import, Share            | done        |
+| 4   | Studio: backing-track editing            | done        |
+| 5   | Loops                                    | done        |
+| 6   | Composer: 6a studio for songs, 6b editor | done        |
+| 7   | Polish: checklist audit, fixes, e2e gaps | brief ready |
 
 ### 1. Mockup sync (done)
 
@@ -477,7 +477,62 @@ Listen checks for the user, phone and laptop.
 
 ### 7. Polish
 
-A whole-app pass against the checklist, the e2e flows still missing, `docs.html` and a version bump (per AGENTS.md).
+The last M8 chunk: make the first pass sound. **Fixes, not redesigns.** It covers a whole-app check against the consistency checklist, the fixes below, and e2e gaps. One PR, or two if the audit turns up a lot.
+
+**Not in this chunk (decided with the user)**
+
+- **Cutover:** v2 stays at `/progression/v2/`. A separate step after M8 (M9, after you've used v2 for a while) makes v2 the app at `/progression/`. That step also decides v1's fate and its saved data, the service worker, the 2.0.0 bump and `docs.html`.
+- **`docs.html`** is rewritten for v2 at the cutover. Chunk 7 leaves it alone.
+- **No version bump** in chunk 7.
+- **UX redesigns:** the remaining open questions and the UX notes wait for UX passes after real use. Don't act on them here.
+
+**1. Audit against the consistency checklist** (every screen: stage, ⚙ drawer tabs, library, share, studio for both kinds, section editor):
+
+- **Icons and words:** one icon per concept, and sound names from the label map. Overrides are marked everywhere they show. Plain sentences.
+- **Destructive actions:** each has an inline confirm that names what's lost.
+- **Errors:**
+  - Every typed problem has text from one exhaustive switch and shows somewhere.
+  - Known gap: the section editor drops `EditProblem`s (`if (!r.ok) return`). A draw on an occupied cell or a move that doesn't fit does nothing silently. Add `editProblemText` and show it inline.
+- **Empty states** say what to do next: an empty song, an empty section, no takes, an empty library.
+- **Phone:** works at 360 px, every touch target ≥ 44 px, nothing hover-only.
+- **Light theme:** every screen is readable in it (it was built in chunk 2 and new screens may have missed it).
+- **Logic leaks:** components and `App.tsx` / `appStudio.tsx` hold no music logic. Move any lookup or derivation into a core view function, e.g. `SectionEditor` reading `section.parts.bass[i]`. `App.tsx` (~680 lines) and `SectionEditor.tsx` (~790): split them where it makes them easier to read, with no behaviour change.
+- Write what you found and fixed in the report. List anything bigger as UX notes, not fixes.
+
+**2. Fixes (decided)**
+
+- **The grid follows the playhead while playing**, and stops following while the user scrolls by hand. The view data says where the playhead is.
+- **The keypad:**
+  - scrolls the selected chord into view when it docks over it on a phone
+  - shows a failed edit's problem in the keypad itself (as well as on the card)
+- **Song cards show gaps:** a bar with no chord gets a gap token, from `sectionCardsView`.
+- **Start over on a section without a seed:**
+  - The new seed names the picked groove for that part only. The other part is "your own".
+  - Its header must not read "from X · edited".
+  - This probably needs `partOrigin` to know which parts the seed covers. Check whether the model needs an additive field, and ask the user before changing the schema.
+- **The meter confirm counts what gets shorter** as well as what's dropped (`remeterSection`'s `Cut`, `meterCutText`).
+
+**3. e2e gaps**
+
+- List the flows each spec covers against the chunk briefs' e2e lists, and fill what's missing. Likely gaps:
+  - the light theme
+  - the library on a phone viewport
+  - a shared link carrying practice
+  - a recording surviving Keep and Open in composer
+- Keep specs fast: one flow per test, no sleeps.
+
+**Tests:** unit tests for every core change (gap tokens, the seed fix, the meter cut counts, `editProblemText`), and component tests for the inspector and keypad errors.
+
+**Listen checks** for the user, phone and laptop: a full session start to finish.
+
+- open a starter
+- edit in the studio
+- record a take
+- Open in composer
+- edit a section
+- share a link and open it on the other device
+
+**Report:** the audit findings (fixed, and moved to UX notes), plus the final state of the open questions.
 
 ## UX notes
 
@@ -487,24 +542,18 @@ The first pass ships every screen with a solid core behind it. Then UX passes re
 
 ## Open questions
 
-Add questions found during a chunk here, with the chunk number.
+Add questions found during a chunk here, with the chunk number. "(UX pass)" means it waits for a UX pass after real use (see UX notes); chunk 7 doesn't act on it.
 
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
-- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
-- (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
-- (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Decide after using it on a phone. (chunk 7)
-- (4b) A section's bars-per-chord (1/2/4) has no control; the keypad sets each chord's bars and "type instead" can write `:bars`. Add it to the card's ⋯ menu if it's missed. (chunk 7)
-- (4b) On a phone the docked keypad (about 250 px) can cover the selected token near the bottom of the page; scroll it into view if that's a problem. (chunk 7)
-- (4b) Keypad edits that fail (too long, shorter than a recording) show the problem on the card, not in the keypad. (chunk 7)
-- (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (chunk 7)
-- (6a) Song cards show the chords but not the gaps between them (a bar with no chord). The 6b grid shows them; add a gap token if the cards mislead. (chunk 7)
-- (6a) The song row's meter and swing chips have no icon ("4/4", "Straight"). Tune the words on a phone. (chunk 7)
-- (6a) The meter confirm counts what's dropped, not chords or notes that get shorter. (chunk 7)
-- (6b) The grid doesn't scroll to follow the playhead. On a phone about one bar shows, so the playhead is off screen most of a longer loop. Follow it while playing (and stop following while the user scrolls)? (chunk 7)
-- (6b) Moving and resizing are ◀ ▶ − + by one grid step; there's no drag. Fine for small moves; long ones take many taps. (chunk 7)
-- (6b) A drawn chord is always the I; starting from the previous chord might be quicker. (chunk 7)
-- (6b) After Start over on a section without a seed, the new seed names the same groove for both parts, so once the other part has notes its header reads "from Funk busy · edited". (chunk 7)
-- (6b) On laptop the inspector sits under the grid, not in a side panel; the grid's bar is capped at 520 px. (chunk 7)
-- (6b) The keypad's degree keys on a song chord work as in 4b (a degree gives its diatonic chord). Song chords never had a bars key, so length is only in the inspector. (chunk 7)
-- (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (chunk 7)
-- (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (chunk 7)
+- (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide with real songs. (UX pass)
+- (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (UX pass)
+- (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Decide after using it on a phone. (UX pass)
+- (4b) A section's bars-per-chord (1/2/4) has no control; the keypad sets each chord's bars and "type instead" can write `:bars`. Add it to the card's ⋯ menu if it's missed. (UX pass)
+- (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (UX pass)
+- (6a) The song row's meter and swing chips have no icon ("4/4", "Straight"). Tune the words on a phone. (UX pass)
+- (6b) Moving and resizing are ◀ ▶ − + by one grid step; there's no drag. Fine for small moves; long ones take many taps. (UX pass)
+- (6b) A drawn chord is always the I; starting from the previous chord might be quicker. (UX pass)
+- (6b) On laptop the inspector sits under the grid, not in a side panel; the grid's bar is capped at 520 px. (UX pass)
+- (6b) The keypad's degree keys on a song chord work as in 4b (a degree gives its diatonic chord). Song chords never had a bars key, so length is only in the inspector. (UX pass)
+- (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (UX pass)
+- (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (UX pass)
