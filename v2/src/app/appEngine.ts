@@ -30,11 +30,14 @@ export function toSource(doc: R<Doc>, practice: R<Practice>): EngineSource {
 let open: EngineSource | undefined;
 
 export const engine = makeEngine({ sampleBaseUrl: `${import.meta.env.BASE_URL}v2/samples/` });
-engine.setSource(() => {
+engine.setSource(openSource);
+loadDrumSamples(`${import.meta.env.BASE_URL}samples/`);
+
+/** What the engine plays from its next bar: the open item. */
+export function openSource(): EngineSource {
   if (!open) throw new Error("nothing is open");
   return open;
-});
-loadDrumSamples(`${import.meta.env.BASE_URL}samples/`);
+}
 
 /** What the engine plays from the next bar. Mutes apply at once. */
 export function setOpenItem(doc: R<Doc>, practice: R<Practice>): void {

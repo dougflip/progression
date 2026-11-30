@@ -45,6 +45,7 @@ type Confirm = { kind: "none" } | { kind: "delete"; id: ItemId } | { kind: "star
 export function LibrarySheet(props: LibrarySheetProps) {
   const { scratch, items, currentId, now } = props;
   const [confirm, setConfirm] = useState<Confirm>({ kind: "none" });
+  const scratchTakes = docTakeIds(scratch.doc).length;
   const cancel = () => setConfirm({ kind: "none" });
   return (
     <Sheet title="Library" onClose={props.onClose}>
@@ -151,8 +152,9 @@ export function LibrarySheet(props: LibrarySheetProps) {
             {confirm.kind === "starter" && confirm.id === s.id && (
               <div className="confirm" role="alert">
                 <span>
-                  Replace “{scratch.doc.title}” in Scratch with “{s.doc.title}”? Your changes are
-                  lost. Keep Scratch first to save them.
+                  Replace “{scratch.doc.title}” in Scratch with “{s.doc.title}”? Your changes
+                  {scratchTakes > 0 && ` and Scratch's ${recordings(scratchTakes)}`} are lost. Keep
+                  Scratch first to save them.
                 </span>
                 <span className="sp" />
                 <button type="button" className="chipbtn" onClick={cancel}>

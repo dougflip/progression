@@ -217,6 +217,29 @@ describe("studio sections", () => {
     expect(lit).toMatch(/class="tok playing"[^>]*aria-label="IV F"/);
   });
 
+  it("a card shows 🎙 and its take count; ⋯ offers Loops", () => {
+    const withTake = structuredClone(twoParts);
+    withTake.sections[1]!.loops = [
+      {
+        id: "t1",
+        name: "Take 1",
+        bars: 2,
+        gain: 1,
+        recorded: { key: "C", tempo: 132, meter: { beatsPerBar: 4, beatUnit: 4 } },
+      },
+      {
+        id: "t2",
+        name: "Take 2",
+        bars: 2,
+        gain: 1,
+        recorded: { key: "C", tempo: 132, meter: { beatsPerBar: 4, beatUnit: 4 } },
+      },
+    ] as never;
+    const h = html({ sections: sectionsProps({ cards: sectionCardsView(withTake, "C") }) });
+    expect(h).toContain('aria-label="Loops: 2 takes">🎙 2</button>');
+    expect(h.match(/🎙 \d/g)).toHaveLength(1); // only the Chorus has takes
+  });
+
   it("a song keeps the composer note", () => {
     expect(html({ row: songRowView(blankSong()) })).toContain("edited in the composer");
   });

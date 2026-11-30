@@ -1308,3 +1308,163 @@ textarea.text {
     opacity: 0;
   }
 }
+
+/* ⚙ Loops tab */
+.rec {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.8rem;
+  border-radius: 0.7rem;
+  border: 0;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+.rec.arming {
+  background: none;
+  border: 2px dashed var(--danger);
+  color: var(--danger);
+}
+.rec.on {
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+.rec:disabled {
+  opacity: 0.45;
+}
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.7;
+  }
+}
+.take2 {
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  padding: 0.3rem 0.7rem 0.6rem;
+  margin-bottom: 0.45rem;
+}
+.take2 input[type="range"] {
+  width: 100%;
+  accent-color: var(--text);
+  margin-top: 0.2rem;
+}
+.take2.warn {
+  border-color: color-mix(in srgb, var(--now) 45%, var(--line));
+}
+.take2.bad {
+  border-style: dashed;
+}
+.tk-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.tk-row .sp {
+  flex: 1;
+}
+.tk-sw {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tk-name {
+  min-height: 44px;
+  padding: 0 0.2rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-row .text {
+  min-width: 0;
+  flex: 1;
+}
+.tk-row .x {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+}
+.tk-warn {
+  margin: 0.2rem 0 0.3rem;
+  font-size: 0.75rem;
+  color: var(--now);
+}
+.take2.bad .tk-warn {
+  color: var(--danger);
+}
+.take2 + .confirm {
+  margin: -0.2rem 0 0.45rem;
+}
+
+/* Stage: recording marker, the section loop, 🎙 on the road */
+.rec-mark {
+  flex: 0 1 auto;
+  min-height: 44px;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+}
+.loop-chip {
+  font-size: 0.75rem;
+}
+.s-road .mic {
+  margin-right: 2px;
+}
+.s-road .mic.off {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.offset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+.offset-name small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+.offset-ctl {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.offset-ctl .chipbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.4rem;
+}
+.offset-ctl .text {
+  width: 4.5rem;
+  min-height: 44px;
+  text-align: right;
+}
+.d-sub.err {
+  color: var(--danger);
+}

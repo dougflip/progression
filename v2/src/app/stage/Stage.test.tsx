@@ -171,4 +171,63 @@ describe("Stage", () => {
     // The outro's style covers both parts: one name, marked.
     expect(html(props(env, {}, 2))).toContain('<span class="ovr">Shuffle</span>');
   });
+
+  describe("loops", () => {
+    const withTakes = (muted: boolean) => {
+      const doc = structuredClone(otherside.doc);
+      if (doc.kind !== "backingTrack") throw new Error("a backing track");
+      doc.sections[0]!.loops = [
+        {
+          id: "t1",
+          name: "Take 1",
+          bars: 1,
+          gain: 1,
+          muted,
+          recorded: { key: doc.key, tempo: 120, meter: { beatsPerBar: 4, beatUnit: 4 } },
+        } as never,
+      ];
+      return { version: 2, doc } as ShareEnvelope;
+    };
+
+    it("marks sections with unmuted takes on the road, dimmed while cycling", () => {
+      const env = withTakes(false);
+      const name = env.doc.sections[0]!.name;
+      const out = html(props(env));
+      expect(out).toContain(`aria-label="${name}, `);
+      expect(out).toMatch(/, with loops"/);
+      expect(out).toContain('class="mic" title="Has loops">🎙');
+      const cycling = html(props(env, { cycle: { kind: "fourths" } }));
+      expect(cycling).toContain('class="mic off" title="Loops are off while cycling keys"');
+      expect(html(props(withTakes(true)))).not.toContain("🎙");
+    });
+
+    it("shows a recording marker near the title, with the bar", () => {
+      expect(html(props(blues, { recording: { kind: "recording", bar: 2, of: 4 } }))).toContain(
+        'class="rec-mark" role="status">● Recording · bar 2 of 4',
+      );
+      expect(html(props(blues, { recording: { kind: "arming" } }))).toContain(
+        "● Recording starts at bar 1",
+      );
+      expect(html(props(blues))).not.toContain("rec-mark");
+    });
+
+    it("while looping one section, a chip goes back to the song", () => {
+      const scope = { kind: "section", sectionId: otherside.doc.sections[0]!.id } as const;
+      const practice = DEFAULT_PRACTICE;
+      const view = playerView(
+        otherside.doc,
+        practice,
+        { arrIdx: 0, lap: 0, bar: 0 },
+        scope,
+        STYLES,
+      );
+      const looping = html(props(otherside, { view, onUnloop: noop }));
+      expect(looping).toContain(`🔁 Looping ${view.section.name} · Back to the song`);
+      expect(html(props(otherside, { onUnloop: noop }))).not.toContain("Back to the song");
+      // Not while recording: the loop is what's being recorded over.
+      expect(
+        html(props(otherside, { view, onUnloop: noop, recording: { kind: "arming" } })),
+      ).not.toContain("Back to the song");
+    });
+  });
 });

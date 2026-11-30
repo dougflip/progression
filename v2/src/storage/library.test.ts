@@ -6,6 +6,7 @@ import { deepFreeze } from "../model/types";
 import { blankSong } from "../core/blank";
 import {
   addItem,
+  addRecordedTake,
   cleanTitle,
   composerTitle,
   copyTitle,
@@ -169,5 +170,51 @@ describe("saved items", () => {
     expect(cleanTitle("  My song ")).toBe("My song");
     expect(cleanTitle("   ")).toBeUndefined();
     expect(cleanTitle("y".repeat(100))).toHaveLength(80);
+  });
+});
+
+describe("recorded takes", () => {
+  const take = {
+    id: "t1",
+    name: "Take 1",
+    bars: 4,
+    gain: 1,
+    recorded: { key: "C", tempo: 120, meter: { beatsPerBar: 4, beatUnit: 4 } },
+  } as never;
+  const SAVED = "saved" as ItemId;
+  const start = deepFreeze(
+    addItem(
+      firstRunLibrary(blues!, SCRATCH, 1),
+      { doc: otherside!.doc, practice: DEFAULT_PRACTICE, origin: "created" },
+      SAVED,
+      2,
+    ),
+  );
+  const section = otherside!.doc.sections[1]!.id;
+
+  it("land on the item open when recording was armed, even if another is open now", () => {
+    expect(start.currentItemId).toBe(SCRATCH); // the saved item isn't open
+    const next = addRecordedTake(start, { itemId: SAVED, sectionId: section, take }, 9);
+    const saved = next.items.find((it) => it.id === SAVED)!;
+    expect(saved.doc.sections[1]!.loops).toEqual([take]);
+    expect(saved.updated).toBe(9);
+    expect(scratchItem(next)).toBe(scratchItem(start)); // untouched
+    expect(LibraryStore.safeParse(next).success).toBe(true);
+  });
+
+  it("recording on Scratch marks it edited", () => {
+    const blues1 = blues!.doc.sections[0]!.id;
+    const next = addRecordedTake(start, { itemId: SCRATCH, sectionId: blues1, take }, 9);
+    expect(scratchItem(next).state).toBe("edited");
+    expect(starterNeedsConfirm(next)).toBe(true);
+  });
+
+  it("are dropped when the item or the section is gone", () => {
+    expect(addRecordedTake(start, { itemId: "gone" as ItemId, sectionId: section, take }, 9)).toBe(
+      start,
+    );
+    expect(addRecordedTake(start, { itemId: SAVED, sectionId: "gone" as never, take }, 9)).toBe(
+      start,
+    );
   });
 });

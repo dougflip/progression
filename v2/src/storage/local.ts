@@ -26,6 +26,7 @@ export const DEFAULT_PREFS: AppPrefs = {
   theme: "dark",
   keepAwake: true,
   loopOffsetMs: 0,
+  silenceWhileRecording: false,
 };
 export const DEFAULT_MIX: Mix = { levels: { ...DEFAULT_LEVELS } };
 

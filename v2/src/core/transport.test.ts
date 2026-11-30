@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
 import { Song, type Advance, type Cycle } from "../model/schema";
 import { DEFAULT_PRACTICE } from "./settings";
-import { changeScope, clampPosition, nextPosition } from "./transport";
+import { changeScope, clampPosition, nextPosition, showSection } from "./transport";
 
 type Playing = Extract<Transport, { status: "playing" }>;
 
@@ -178,5 +178,42 @@ describe("changeScope", () => {
     ["out of a loop: B's only entry", pos(0, 0), LOOP_B, ARR, pos(1, 0)],
   ])("%s", (_label, at, from, to, expected) => {
     expect(changeScope(song, at, from, to)).toEqual(expected);
+  });
+});
+
+describe("showSection (a studio card's 🎙)", () => {
+  const playing = (arrIdx: number, jump?: Jump): Transport => ({
+    status: "playing",
+    scope: ARR,
+    at: pos(arrIdx, 0),
+    ...(jump && { jump }),
+  });
+
+  it("jumps to the section's first entry, playing or not", () => {
+    expect(showSection(song, playing(0), "b")).toEqual({ kind: "jump", arrIdx: 1 });
+    expect(showSection(song, { status: "stopped", scope: ARR }, "b")).toEqual({
+      kind: "jump",
+      arrIdx: 1,
+    });
+    expect(showSection(song, { status: "paused", scope: ARR, at: pos(1, 0) }, "a")).toEqual({
+      kind: "jump",
+      arrIdx: 0,
+    });
+  });
+
+  it("stays when it's on stage, and cancels another queued section", () => {
+    expect(showSection(song, playing(2), "a")).toEqual({ kind: "none" });
+    expect(showSection(song, { status: "stopped", scope: ARR }, "a")).toEqual({ kind: "none" });
+    expect(showSection(song, playing(2, { kind: "section", arrIdx: 1 }), "a")).toEqual({
+      kind: "cancelJump",
+    });
+  });
+
+  it("loops it while looping another section, or when it isn't in the arrangement", () => {
+    const looping: Transport = { status: "playing", scope: LOOP_B, at: pos(1, 0) };
+    expect(showSection(song, looping, "a")).toEqual({ kind: "loop" });
+    expect(showSection(song, looping, "b")).toEqual({ kind: "none" });
+    const notInSong = { ...song, arrangement: ["a"] } as unknown as typeof song;
+    expect(showSection(notInSong, playing(0), "b")).toEqual({ kind: "loop" });
   });
 });

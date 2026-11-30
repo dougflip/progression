@@ -118,6 +118,8 @@ export interface EngineStats {
 
 export interface ToneEngine extends Engine {
   getTransport(): Transport;
+  /** Starts the audio clock (call inside a user's tap; ▶ does it itself). */
+  unlock(): void;
   /** Silences every channel (instantly) while recording without headphones. */
   setSilenced(on: boolean): void;
   /** Device input latency for recorded takes (AppPrefs.loopOffsetMs). */
@@ -503,6 +505,12 @@ export function makeEngine(options: EngineOptions = {}): ToneEngine {
   const engine: ToneEngine = {
     setSource(get) {
       getSource = get;
+    },
+
+    unlock() {
+      ctx()
+        .resume()
+        .catch(() => {}); // ▶ resumes again and reports
     },
 
     play(from) {

@@ -75,6 +75,19 @@ describe("local storage", () => {
     expect(loadPrefs(kv).theme).toBe("light");
   });
 
+  it("prefs saved before silenceWhileRecording keep their values; it starts off", () => {
+    const kv = memory({
+      [KEYS.prefs]: '{"version":1,"theme":"light","keepAwake":false,"loopOffsetMs":120}',
+    });
+    expect(loadPrefs(kv)).toEqual({
+      version: 1,
+      theme: "light",
+      keepAwake: false,
+      loopOffsetMs: 120,
+      silenceWhileRecording: false,
+    });
+  });
+
   it("prefs keep each field that still reads", () => {
     const kv = memory({ [KEYS.prefs]: '{"version":1,"theme":"light","keepAwake":"yes"}' });
     expect(loadPrefs(kv)).toEqual({ ...DEFAULT_PREFS, theme: "light" });

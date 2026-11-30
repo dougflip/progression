@@ -5,6 +5,7 @@
  * deletes a doc's take audio around these calls (`storage/itemAudio.ts`).
  */
 
+import { addTake } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
 import type {
   BackingTrack,
@@ -12,8 +13,10 @@ import type {
   ItemId,
   LibraryItem,
   LibraryStore,
+  LoopTake,
   Origin,
   Practice,
+  SectionId,
 } from "../model/schema";
 import type { DeepReadonly } from "../model/types";
 
@@ -60,12 +63,35 @@ export type ItemEdit = { doc: R<Doc> } | { practice: R<Practice> };
  * asks before replacing it. A Scratch doc must stay a backing track.
  */
 export function editCurrent(store: R<LibraryStore>, edit: ItemEdit, now: number): LibraryStore {
-  const item = currentItem(store);
-  const next = applyEdit(item, edit, now);
+  return editItem(store, currentItem(store).id, edit, now);
+}
+
+/** Applies an edit to one item, open or not. */
+function editItem(store: R<LibraryStore>, id: ItemId, edit: ItemEdit, now: number): LibraryStore {
   return {
     ...(store as LibraryStore),
-    items: store.items.map((it) => (it.id === item.id ? next : it)) as LibraryStore["items"],
+    items: store.items.map((it) =>
+      it.id === id ? applyEdit(it, edit, now) : it,
+    ) as LibraryStore["items"],
   };
+}
+
+/**
+ * A recorded take joins its section in the item that was open when recording started
+ * (which may no longer be open). If that item or section is gone the store is
+ * unchanged, and the next startup sweep removes the take's audio.
+ */
+export function addRecordedTake(
+  store: R<LibraryStore>,
+  recorded: { itemId: ItemId; sectionId: SectionId; take: R<LoopTake> },
+  now: number,
+): LibraryStore {
+  const item = store.items.find((it) => it.id === recorded.itemId);
+  if (!item || !item.doc.sections.some((s) => s.id === recorded.sectionId)) {
+    return store as LibraryStore;
+  }
+  const doc = addTake(item.doc, recorded.sectionId, recorded.take);
+  return editItem(store, item.id, { doc }, now);
 }
 
 function applyEdit(item: R<LibraryItem>, edit: ItemEdit, now: number): LibraryItem {

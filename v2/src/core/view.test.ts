@@ -14,6 +14,7 @@ import {
   sectionSettings,
   songOrderView,
   songRowView,
+  takeRowsView,
 } from "./view";
 
 const ARR: PlayScope = { kind: "arrangement" };
@@ -335,6 +336,88 @@ describe("section cards and the song order", () => {
       { sectionId: "a", name: "Verse", color: 0, count: 2, start: 0 },
       { sectionId: "b", name: "Chorus", color: 1, count: 1, start: 2 },
       { sectionId: "a", name: "Verse", color: 0, count: 1, start: 3 },
+    ]);
+  });
+});
+
+describe("loops", () => {
+  const meter = { beatsPerBar: 4, beatUnit: 4 } as const;
+  const withTakes = BackingTrack.parse({
+    ...bt,
+    sections: [
+      {
+        ...bt.sections[0],
+        loops: [
+          {
+            id: "t1",
+            name: "Take 1",
+            bars: 4,
+            gain: 0.5,
+            recorded: { key: "Eb", tempo: 100, meter },
+          },
+          {
+            id: "t2",
+            name: "Harmony",
+            bars: 4,
+            gain: 1,
+            muted: true,
+            recorded: { key: "Eb", tempo: 96, meter },
+          },
+        ],
+      },
+      {
+        ...bt.sections[1],
+        loops: [
+          {
+            id: "t3",
+            name: "Take 1",
+            bars: 1,
+            gain: 1,
+            muted: true,
+            recorded: { key: "Eb", tempo: 120, meter },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("the road marks sections with a take that isn't muted", () => {
+    const view = playerView(
+      withTakes,
+      DEFAULT_PRACTICE,
+      { arrIdx: 0, lap: 0, bar: 0 },
+      ARR,
+      STYLES,
+    );
+    expect(view.arrangement.map((e) => e.loops)).toEqual([true, false, true]);
+  });
+
+  it("take rows: settings, warnings since recording, and problems", () => {
+    const source = {
+      song: generateSong(withTakes, STYLES),
+      practice: DEFAULT_PRACTICE,
+      doc: withTakes,
+    };
+    const rows = takeRowsView(source, id("a"), new Map([["t1", { kind: "missing" as const }]]));
+    expect(rows).toEqual([
+      {
+        id: "t1",
+        name: "Take 1",
+        bars: 4,
+        gain: 0.5,
+        muted: false,
+        warnings: [],
+        problem: { kind: "missing" },
+      },
+      {
+        id: "t2",
+        name: "Harmony",
+        bars: 4,
+        gain: 1,
+        muted: true,
+        warnings: [{ kind: "tempoChanged", recorded: 96, now: 100 }],
+        problem: undefined,
+      },
     ]);
   });
 });

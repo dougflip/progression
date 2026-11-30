@@ -7,59 +7,27 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { blankSong } from "../core/blank";
-import {
-  addSection,
-  appendToOrder,
-  deleteSection,
-  moveGroup,
-  renameSection,
-  setArrangement,
-  setGroupCount,
-  setProgression,
-  setSectionGroove,
-  setSectionSound,
-  setSectionTempo,
-  setSound,
-  setTempo,
-  setTrackGroove,
-  setVoicing,
-  trackGroove,
-  type Groove,
-} from "../core/edit";
-import { generateSong, type GroovePart } from "../core/generate";
-import { docTakeIds } from "../core/looper";
+import { docTakeIds, recordAvailability, updateTake } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
-import { soundName } from "../core/sounds";
 import { STYLES } from "../core/styles";
-import { clampPosition } from "../core/transport";
-import {
-  grooveOptions,
-  nowView,
-  playerView,
-  sectionCardsView,
-  sectionSettings,
-  songOrderView,
-  songRowView,
-  type ChipView,
-} from "../core/view";
+import { clampPosition, showSection } from "../core/transport";
+import { nowView, playerView, takeRowsView, type ChipView } from "../core/view";
 import type {
   AppPrefs,
-  BackingTrack,
   Doc,
   ItemId,
   KeyName,
   LibraryStore,
   Mix,
   Practice,
-  Role,
   SectionId,
   ShareEnvelope,
 } from "../model/schema";
 import { randomId, type DeepReadonly, type NonEmpty } from "../model/types";
 import {
   addItem,
+  addRecordedTake,
   cleanTitle,
-  composerTitle,
   copyTitle,
   currentItem,
   deleteItem,
@@ -85,26 +53,21 @@ import {
 import { readImport, readLink, SHARE_PARAM, type Incoming } from "../storage/share";
 import { engine, setOpenItem, toSource } from "./appEngine";
 import { copyDocForItem, deleteItemAudio, deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
+import { browserCanRecord, looper, record, setLooperItem, setLooperPrefs } from "./appLooper";
+import { StudioSheets, useStudioSections, type StudioSheet } from "./appStudio";
 import { LibrarySheet } from "./library/LibrarySheet";
 import { noticeView, saveErrorText, storeErrorText, type AppNotice } from "./library/messages";
 import { BROWSER_SHARE, ShareSheet } from "./library/ShareSheet";
-import { cuedChips, shownPosition } from "./player/derive";
+import type { LoopsAvailability } from "./loopsText";
+import { cuedChips, loopsSection, shownPosition } from "./player/derive";
 import { KeySheet } from "./stage/Pickers";
 import { SettingsDrawer, type DrawerTab } from "./stage/SettingsDrawer";
-import { Stage } from "./stage/Stage";
+import type { LoopsTabProps } from "./stage/LoopsTab";
+import { Stage, type StageRecording } from "./stage/Stage";
 import { STARTERS } from "./starters";
 import { Studio } from "./studio/Studio";
-import type { SectionSetting } from "./studio/SectionCard";
-import type { SectionsProps } from "./studio/Studio";
-import {
-  GroovePicker,
-  SectionChangeSheet,
-  SoundSheet,
-  TempoSheet,
-  VoicingSheet,
-  type ForSection,
-  type SectionChange,
-} from "./studio/StudioSheets";
+import { deleteTake } from "./takeActions";
+import { useLooper } from "./useLooper";
 import { usePlayback } from "./usePlayback";
 import { useWakeLock } from "./useWakeLock";
 
@@ -154,6 +117,8 @@ let incomingLink: Promise<Incoming> | undefined =
   LINK_PARAM === undefined ? undefined : readLink(LINK_PARAM);
 engine.setLevels(INITIAL.mix.levels);
 setOpenItem(currentItem(INITIAL.library).doc, currentItem(INITIAL.library).practice);
+setLooperItem(INITIAL.library.currentItemId);
+setLooperPrefs(INITIAL.prefs);
 sweepLoopAudio(INITIAL.library);
 
 /** The app's address (…/progression/v2/), where links open. */
@@ -166,13 +131,7 @@ type Sheet =
   /** `now`: when it opened, for "edited 5 min ago". */
   | { kind: "library"; now: number }
   | { kind: "share" }
-  /** `section`: the sheet sets that section's own value, not the song's. */
-  | { kind: "tempo"; section?: SectionId | undefined }
-  | { kind: "voicing" }
-  | { kind: "sound"; role: Extract<Role, "chords" | "bass">; section?: SectionId | undefined }
-  | { kind: "groove"; part: GroovePart; section?: SectionId | undefined }
-  /** A section's "+ change": what it can set that it doesn't yet. */
-  | { kind: "change"; section: SectionId };
+  | StudioSheet;
 
 /** Home (playing) or the studio (creating). Playback carries on across both. */
 type Screen = "stage" | "studio";
@@ -190,18 +149,30 @@ export function App() {
   const [libraryError, setLibraryError] = useState<string>();
   const [screen, setScreen] = useState<Screen>("stage");
   const [saveError, setSaveError] = useState<SaveError>();
-  const [composerError, setComposerError] = useState<string>();
   // The saved practice drops custom keys when another cycle is picked; keep them here.
   const [customKeys, setCustomKeys] = useState<readonly KeyName[]>(() =>
     customKeysOf(currentItem(INITIAL.library).practice),
   );
   const playback = usePlayback(engine);
   const { transport } = playback;
+  const looperView = useLooper(looper);
 
   const item = currentItem(library);
   const open = toSource(item.doc, item.practice);
   // The engine plays the open item from its next bar (mutes: at once).
   useLayoutEffect(() => void setOpenItem(item.doc, item.practice), [item.doc, item.practice]);
+  useLayoutEffect(() => setLooperItem(item.id), [item.id]);
+  useEffect(() => setLooperPrefs(prefs), [prefs]);
+
+  // A recorded take joins the item that was open when recording was armed. Its audio
+  // is already saved.
+  useEffect(
+    () =>
+      looper.subscribe((e) => {
+        if (e.type === "recorded") setLibrary((l) => addRecordedTake(l, e, Date.now()));
+      }),
+    [],
+  );
 
   // Autosave. A failure shows a banner until a save works again. Storage is the
   // external system here, and its answer is only known after writing.
@@ -267,11 +238,20 @@ export function App() {
   };
 
   /**
+   * Playback stops and goes back to the whole song: a looped section is the old item's,
+   * and the new one doesn't have it.
+   */
+  const leaveItem = () => {
+    engine.stop();
+    engine.setScope({ kind: "arrangement" });
+  };
+
+  /**
    * Opens something else: playback stops (the new item starts from its top) and the
    * custom-key memory follows the new item's practice.
    */
   const switchTo = (next: LibraryStore) => {
-    engine.stop();
+    leaveItem();
     setLibrary(next);
     setCustomKeys(customKeysOf(currentItem(next).practice));
   };
@@ -281,7 +261,7 @@ export function App() {
     const id = randomId() as ItemId;
     const practice = env.practice ?? DEFAULT_PRACTICE;
     setLibrary((l) => openItem(addItem(l, { doc: env.doc, practice, origin }, id, Date.now()), id));
-    engine.stop();
+    leaveItem();
     setCustomKeys(customKeysOf(practice));
     setNotice({ kind: "added", title: env.doc.title, origin, hadTakes });
   };
@@ -304,7 +284,10 @@ export function App() {
       close();
     },
     starter: (starter: Starter) => {
+      const scratch = scratchItem(library);
       switchTo(loadStarter(library, starter, Date.now()));
+      // Scratch's recordings went with its doc.
+      if (docTakeIds(scratch.doc).length > 0) deleteItemAudio(scratch.id);
       close();
     },
     keep: async (text: string) => {
@@ -318,8 +301,10 @@ export function App() {
       if (copied.doc.kind !== "backingTrack") throw new Error("Scratch holds a backing track");
       const kept = copied.doc;
       setLibraryError(undefined);
+      // A take still being recorded belongs to Scratch, which is reset: drop it.
+      looper.cancel();
       // The kept item opens. If Scratch was playing, the same music carries on.
-      if (library.currentItemId !== scratch.id) engine.stop();
+      if (library.currentItemId !== scratch.id) leaveItem();
       setLibrary((l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()));
       setCustomKeys(customKeysOf(scratch.practice));
       deleteItemAudio(scratch.id);
@@ -370,98 +355,92 @@ export function App() {
     },
   };
 
-  // ── The studio's sections (backing tracks) ──────────────────────────────────
-  const bt = item.doc.kind === "backingTrack" ? item.doc : undefined;
-  const row = songRowView(item.doc);
-  const cards = bt ? sectionCardsView(bt, view.key) : [];
-  const cardOf = (id: SectionId | undefined) => cards.find((c) => c.id === id);
-
-  /** "Open in composer": the backing track as a new song item, opened in the studio. */
-  const openComposer = async () => {
-    if (!bt) return;
-    const id = randomId() as ItemId;
-    const song = { ...generateSong(bt, STYLES), title: composerTitle(bt.title) };
-    const copied = await copyDocForItem(song, id);
-    if (!copied.ok)
-      return setComposerError(`Couldn't open in composer. ${storeErrorText(copied.error)}`);
-    setComposerError(undefined);
-    const practice = item.practice;
-    engine.stop();
-    setLibrary((l) =>
-      openItem(addItem(l, { doc: copied.doc, practice, origin: "created" }, id, Date.now()), id),
-    );
-    setCustomKeys(customKeysOf(practice));
-    setNotice({ kind: "composer", title: song.title, from: bt.title });
-    window.scrollTo(0, 0);
-  };
-
-  const onSectionSetting = (section: SectionId, s: SectionSetting) => {
-    switch (s.kind) {
-      case "groove":
-        return setSheet({ kind: "groove", part: s.part, section });
-      case "tempo":
-        return setSheet({ kind: "tempo", section });
-      case "sound":
-        return setSheet({ kind: "sound", role: s.role, section });
-      case "change":
-        return setSheet({ kind: "change", section });
+  // ── Loops ───────────────────────────────────────────────────────────────────
+  /** The ⚙ Loops tab, with `section` (a studio card's) put on stage first. */
+  const showLoops = (section?: SectionId) => {
+    if (section) {
+      const how = showSection(open.song, transport, section);
+      switch (how.kind) {
+        case "jump":
+          engine.queueJump({ kind: "section", arrIdx: how.arrIdx });
+          break;
+        case "loop":
+          engine.setScope({ kind: "section", sectionId: section });
+          break;
+        case "cancelJump":
+          engine.queueJump(undefined);
+          break;
+        case "none":
+          break;
+      }
     }
+    go("stage");
+    setTab("loops");
+    setSheet({ kind: "settings" });
   };
 
-  const sections: SectionsProps | undefined = bt && {
-    cards,
-    order: songOrderView(bt),
+  const loopsAt = loopsSection(item.doc, transport, view);
+  const availability: LoopsAvailability = browserCanRecord()
+    ? recordAvailability(open)
+    : { kind: "unavailable", reason: "unsupported" };
+  const loops: LoopsTabProps = {
+    section: { name: loopsAt.name, next: loopsAt.next },
+    state: looperView.state,
+    bar: { now: view.section.bar + 1, of: view.section.bars },
+    availability,
+    error: looperView.error,
+    takes: takeRowsView(open, loopsAt.id, playback.loopProblems),
+    offsetMs: prefs.loopOffsetMs,
+    silenceWhileRecording: prefs.silenceWhileRecording,
+    saveError: saveText,
+    onRecord: () => void record(loopsAt.id),
+    onCancel: () => looper.cancel(),
+    onTake: (id, change) => editDoc(updateTake(item.doc, loopsAt.id, id, change)),
+    onDelete: (id) =>
+      deleteTake(item.doc, loopsAt.id, id, {
+        editDoc,
+        deleteAudio: deleteTakeAudio,
+        forget: (t) => engine.forgetTake(t),
+      }),
+    onOffset: (loopOffsetMs) => setPrefs((p) => ({ ...p, loopOffsetMs })),
+    onSilence: (silenceWhileRecording) => setPrefs((p) => ({ ...p, silenceWhileRecording })),
+  };
+  const stageRecording = ((): StageRecording | undefined => {
+    const st = looperView.state;
+    switch (st.kind) {
+      case "idle":
+        return undefined;
+      case "arming":
+        return { kind: "arming" };
+      case "recording":
+        return { kind: "recording", bar: view.section.bar + 1, of: view.section.bars };
+      case "saving":
+        return { kind: "saving" };
+    }
+  })();
+
+  // ── The studio ──────────────────────────────────────────────────────────────
+  const studio = useStudioSections({
+    doc: item.doc,
     keyName: view.key,
     sounding:
       playing && playback.chordIndex !== undefined
         ? { sectionId: view.section.id, chordIndex: playback.chordIndex }
         : undefined,
-    onProgression: (id, text) => {
-      const r = setProgression(bt, id, text);
-      if (!r.ok) return r.problem;
-      editDoc(r.doc);
-      return undefined;
+    editDoc,
+    openSheet: setSheet,
+    onLoops: (id) => showLoops(id),
+    onComposed: (doc, id, from) => {
+      const practice = item.practice;
+      leaveItem();
+      setLibrary((l) =>
+        openItem(addItem(l, { doc, practice, origin: "created" }, id, Date.now()), id),
+      );
+      setCustomKeys(customKeysOf(practice));
+      setNotice({ kind: "composer", title: doc.title, from });
+      window.scrollTo(0, 0);
     },
-    onSetting: onSectionSetting,
-    onRename: (id, name) => editDoc(renameSection(bt, id, name)),
-    onDelete: (id) => {
-      const takes = bt.sections.find((s) => s.id === id)?.loops?.map((t) => t.id) ?? [];
-      editDoc(deleteSection(bt, id));
-      deleteTakeAudio(takes);
-    },
-    onAdd: () => editDoc(addSection(bt, randomId() as SectionId)),
-    onMove: (group, dir) => editDoc(setArrangement(bt, moveGroup(bt.arrangement, group, dir))),
-    onCount: (group, n) => editDoc(setArrangement(bt, setGroupCount(bt.arrangement, group, n))),
-    onAppend: (id) => editDoc(setArrangement(bt, appendToOrder(bt.arrangement, id))),
-    onOpenComposer: () => void openComposer(),
-    composerError,
-  };
-
-  /** A section sheet's "Song default" row. */
-  const forSection = (
-    id: SectionId | undefined,
-    songValue: string,
-    usesSong: (c: NonNullable<ReturnType<typeof cardOf>>) => boolean,
-    onSongDefault: (bt: DeepReadonly<BackingTrack>, id: SectionId) => Doc,
-  ): ForSection | undefined => {
-    const card = cardOf(id);
-    if (!card || !bt || !id) return undefined;
-    return {
-      name: card.name,
-      songValue,
-      usesSong: usesSong(card),
-      onSongDefault: () => editDoc(onSongDefault(bt, id)),
-    };
-  };
-  const sectionGroove = (id: SectionId, part: GroovePart): Groove | undefined => {
-    if (!bt) return undefined;
-    const st = sectionSettings(bt, id);
-    if (st.kind !== "backingTrack") return undefined;
-    return {
-      style: (part === "drums" ? st.drumsStyle : st.bassStyle).value,
-      variant: st[part].value,
-    };
-  };
+  });
 
   return (
     <>
@@ -491,12 +470,15 @@ export function App() {
           saveError={saveText}
           notice={notice && noticeView(notice)}
           onDismissNotice={() => setNotice(undefined)}
+          recording={stageRecording}
+          onLoops={() => showLoops()}
+          onUnloop={() => engine.setScope({ kind: "arrangement" })}
         />
       ) : (
         <Studio
           title={item.doc.title}
           itemKind={item.kind}
-          row={row}
+          row={studio.row}
           now={nowView(
             shown.doc ?? shown.song,
             shown.practice,
@@ -523,7 +505,7 @@ export function App() {
           onGroove={(part) => setSheet({ kind: "groove", part })}
           onVoicing={() => setSheet({ kind: "voicing" })}
           onSound={(role) => setSheet({ kind: "sound", role })}
-          sections={sections}
+          sections={studio.sections}
           notice={notice && noticeView(notice)}
           onDismissNotice={() => setNotice(undefined)}
         />
@@ -548,6 +530,7 @@ export function App() {
           }}
           prefs={prefs}
           onPrefs={setPrefs}
+          loops={loops}
         />
       )}
       {sheet.kind === "key" && (
@@ -578,107 +561,20 @@ export function App() {
           onClose={close}
         />
       )}
-      {sheet.kind === "tempo" &&
-        (() => {
-          const card = cardOf(sheet.section);
-          const section = forSection(
-            sheet.section,
-            `♩ ${row.tempo}`,
-            (c) => c.tempo.from === "song",
-            (b, id) => setSectionTempo(b, id, undefined),
-          );
-          return (
-            <TempoSheet
-              value={card ? card.tempo.value : row.tempo}
-              onChange={(bpm) =>
-                editDoc(bt && card ? setSectionTempo(bt, card.id, bpm) : setTempo(item.doc, bpm))
-              }
-              onClose={close}
-              section={section}
-            />
-          );
-        })()}
-      {sheet.kind === "voicing" && (
-        <VoicingSheet
-          value={songRowView(item.doc).voicing}
-          onPick={(v) => editDoc(setVoicing(item.doc, v))}
+      {(sheet.kind === "tempo" ||
+        sheet.kind === "voicing" ||
+        sheet.kind === "sound" ||
+        sheet.kind === "groove" ||
+        sheet.kind === "change") && (
+        <StudioSheets
+          sheet={sheet}
+          doc={item.doc}
+          wiring={studio}
+          editDoc={editDoc}
+          openSheet={setSheet}
           onClose={close}
         />
       )}
-      {sheet.kind === "sound" &&
-        (() => {
-          const { role } = sheet;
-          const card = cardOf(sheet.section);
-          const section = forSection(
-            sheet.section,
-            soundName(row.sounds[role]),
-            (c) => c.sounds[role].from === "song",
-            (b, id) => setSectionSound(b, id, role, undefined),
-          );
-          return (
-            <SoundSheet
-              role={role}
-              value={card ? card.sounds[role].value : row.sounds[role]}
-              onPick={(sound) =>
-                editDoc(
-                  bt && card
-                    ? setSectionSound(bt, card.id, role, sound)
-                    : setSound(item.doc, role, sound),
-                )
-              }
-              onClose={close}
-              section={section}
-            />
-          );
-        })()}
-      {sheet.kind === "groove" &&
-        bt &&
-        (() => {
-          const { part } = sheet;
-          const card = cardOf(sheet.section);
-          const section = forSection(
-            sheet.section,
-            row.kind === "backingTrack" ? row.grooves[part].text : "",
-            (c) => c.grooves[part].from === "song",
-            (b, id) => setSectionGroove(b, id, part, undefined),
-          );
-          return (
-            <GroovePicker
-              part={part}
-              options={grooveOptions(part, STYLES)}
-              current={(card && sectionGroove(card.id, part)) ?? trackGroove(bt, part)}
-              onPart={(p) => setSheet({ kind: "groove", part: p, section: sheet.section })}
-              onPick={(g) =>
-                editDoc(card ? setSectionGroove(bt, card.id, part, g) : setTrackGroove(bt, part, g))
-              }
-              onClose={close}
-              section={section}
-            />
-          );
-        })()}
-      {sheet.kind === "change" &&
-        (() => {
-          const card = cardOf(sheet.section);
-          if (!card) return null;
-          const options: SectionChange[] = [];
-          if (card.tempo.from === "song") options.push("tempo");
-          if (card.sounds.chords.from === "song") options.push("chords");
-          if (card.sounds.bass.from === "song") options.push("bass");
-          return (
-            <SectionChangeSheet
-              name={card.name}
-              options={options}
-              onPick={(c) =>
-                setSheet(
-                  c === "tempo"
-                    ? { kind: "tempo", section: card.id }
-                    : { kind: "sound", role: c, section: card.id },
-                )
-              }
-              onClose={close}
-            />
-          );
-        })()}
       {sheet.kind === "share" && (
         <ShareSheet
           doc={item.doc}

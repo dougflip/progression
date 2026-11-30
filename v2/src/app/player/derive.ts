@@ -5,6 +5,8 @@
 
 import type { ChipView, PlayerView } from "../../core/view";
 import type { Position, Transport } from "../../model/runtime";
+import type { Doc, SectionId } from "../../model/schema";
+import type { DeepReadonly } from "../../model/types";
 
 export const TOP: Position = { arrIdx: 0, lap: 0, bar: 0 };
 
@@ -90,4 +92,22 @@ export function roadFill(
 /** Columns a chord tile spans on the stage's 4-column grid: one per bar, 1–4. */
 export function tileSpan(chip: ChipView, barLength: number): number {
   return Math.min(4, Math.max(1, Math.round(chip.duration / barLength)));
+}
+
+/**
+ * The section the ⚙ Loops tab records over: a queued section jump's target (`next`),
+ * else the section on stage. Falls back to the doc's first section if an edit just
+ * removed the one shown.
+ */
+export function loopsSection(
+  doc: DeepReadonly<Doc>,
+  transport: Transport,
+  view: PlayerView,
+): { id: SectionId; name: string; next: boolean } {
+  const jump = transport.status === "playing" ? transport.jump : undefined;
+  const queued = jump?.kind === "section" ? doc.arrangement[jump.arrIdx] : undefined;
+  const want = queued ?? view.section.id;
+  const sections = doc.sections as DeepReadonly<{ id: SectionId; name: string }[]>;
+  const s = sections.find((x) => x.id === want) ?? sections[0]!;
+  return { id: s.id, name: s.name, next: s.id === queued && queued !== view.section.id };
 }

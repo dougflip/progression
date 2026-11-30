@@ -29,7 +29,7 @@ function store(looper: Looper) {
         view = { ...view, error: e.error };
         break;
       case "recorded":
-        return; // the bench adds the take to its doc
+        return; // the app (or the bench) adds the take to its doc
       default:
         return assertNever(e);
     }

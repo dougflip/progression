@@ -72,11 +72,18 @@ function fakeEngine(initial: Transport["status"] = "stopped") {
         return () => listeners.delete(l);
       },
       getTransport: () => ({ status, scope: { kind: "arrangement" } }) as Transport,
-      setScope: (s: PlayScope) => void calls.push(`scope ${JSON.stringify(s)}`),
+      // Like the engine: a scope change is announced, whatever the status.
+      setScope(s: PlayScope) {
+        calls.push(`scope ${JSON.stringify(s)}`);
+        listeners.forEach((l) =>
+          l({ type: "transport", transport: { status, scope: s } as Transport }),
+        );
+      },
       play: async (from?: unknown) => {
         status = "playing";
         calls.push(`play ${JSON.stringify(from)}`);
       },
+      unlock: () => void calls.push("unlock"),
       setSilenced: (on: boolean) => void calls.push(`silenced ${on}`),
     },
   };
@@ -109,15 +116,16 @@ function setup(
   const store = options.store ?? openLoopStore(new IDBFactory());
   const timers: { time: number; fn: () => void }[] = [];
   const events: LooperEvent[] = [];
+  const open = { itemId: "item" as ItemId, song: SONG as EngineSource["song"] };
   const source = (): EngineSource => ({
-    song: SONG,
+    song: open.song,
     practice: options.practice ?? DEFAULT_PRACTICE,
   });
   const looper = makeLooper({
     engine: engine.engine,
     source,
     store,
-    itemId: "item" as ItemId,
+    itemId: () => open.itemId,
     openMic: () => mic.mic,
     now: () => 0,
     at: (time, fn) => void timers.push({ time, fn }),
@@ -135,7 +143,7 @@ function setup(
     for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
   };
   const states = () => events.filter((e) => e.type === "state").map((e) => e.state.kind);
-  return { engine, mic, store, looper, events, advance, states };
+  return { engine, mic, store, looper, events, advance, states, open };
 }
 
 describe("looper", () => {
@@ -143,8 +151,9 @@ describe("looper", () => {
     const t = setup();
     await t.looper.record(VERSE);
     expect(t.looper.state()).toEqual({ kind: "arming", sectionId: "verse" });
-    // Arming loops the section and plays from its top.
+    // The audio clock starts inside the tap; arming loops the section and plays from its top.
     expect(t.engine.calls).toEqual([
+      "unlock",
       'scope {"kind":"section","sectionId":"verse"}',
       'play {"arrIdx":1,"lap":0,"bar":0}',
     ]);
@@ -157,6 +166,7 @@ describe("looper", () => {
     const recorded = t.events.find((e) => e.type === "recorded");
     expect(recorded).toEqual({
       type: "recorded",
+      itemId: "item",
       sectionId: "verse",
       take: {
         id: "take-1",
@@ -170,6 +180,30 @@ describe("looper", () => {
     expect(stored).toMatchObject({
       ok: true,
       value: { kind: "found", audio: { itemId: "item", bar1Ms: 500, takeMs: 4000 } },
+    });
+  });
+
+  it("starts the audio clock in the tap itself, before waiting for the mic", async () => {
+    const t = setup();
+    const recording = t.looper.record(VERSE);
+    expect(t.engine.calls).toEqual(["unlock"]);
+    await recording;
+  });
+
+  it("the take belongs to the item open when it was armed", async () => {
+    const t = setup();
+    await t.looper.record(VERSE);
+    t.engine.bar("verse", 0, 10);
+    // Another item opens mid-pass (the app stops playback first; the looper doesn't rely on it).
+    t.open.itemId = "other" as ItemId;
+    t.open.song = { ...SONG, sections: [] } as unknown as EngineSource["song"];
+    await t.advance(20);
+    expect(t.events.find((e) => e.type === "recorded")).toMatchObject({
+      itemId: "item",
+      take: { name: "Take 1" },
+    });
+    expect(await t.store.get("take-1" as never)).toMatchObject({
+      value: { audio: { itemId: "item" } },
     });
   });
 

@@ -952,5 +952,7 @@ export const AppPrefs = z.strictObject({
   theme: z.enum(["dark", "light"]),
   keepAwake: z.boolean(),
   loopOffsetMs: z.number(), // device latency compensation for the looper (Milestone 6)
+  /** Silence the backing while recording (no headphones). Added in M8; old prefs fall back to off. */
+  silenceWhileRecording: z.boolean(),
 });
 export type AppPrefs = z.infer<typeof AppPrefs>;
