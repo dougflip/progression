@@ -43,11 +43,27 @@ export interface LoopsTabProps {
 }
 
 /**
- * The offset slider's range (ms); v1 found about 50 on a laptop and 350 on a phone.
- * Below 0 pads silence at the front, so a take that sounds early plays later.
+ * The loop offset's range (ms). v1 found about 50 on a laptop, 350 on a phone and over
+ * 1000 on some devices; the limits only catch typos. Below 0 pads silence at the
+ * front, so a take that sounds early plays later.
  */
-export const OFFSET_MIN_MS = -200;
-export const OFFSET_MAX_MS = 500;
+export const OFFSET_MIN_MS = -1000;
+export const OFFSET_MAX_MS = 5000;
+/** The nudge buttons, in ms. */
+const NUDGES = [-50, -10, 10, 50] as const;
+
+export const clampOffset = (ms: number) =>
+  Math.min(OFFSET_MAX_MS, Math.max(OFFSET_MIN_MS, Math.round(ms)));
+
+/** Typed offset text → ms, clamped to the range; `invalid` if it isn't a number. */
+export function offsetFromText(text: string): { kind: "ok"; ms: number } | { kind: "invalid" } {
+  const t = text
+    .trim()
+    .replace(/\s*ms$/i, "")
+    .replace("−", "-");
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return { kind: "invalid" };
+  return { kind: "ok", ms: clampOffset(Number(t)) };
+}
 
 export function LoopsTab(props: LoopsTabProps) {
   const { section, availability, takes } = props;
@@ -85,26 +101,7 @@ export function LoopsTab(props: LoopsTabProps) {
       )}
 
       <h4 className="d-h">Timing</h4>
-      <div className="fader">
-        <span />
-        <span>
-          Loop offset<small>adjust by ear</small>
-        </span>
-        <input
-          type="range"
-          min={OFFSET_MIN_MS}
-          max={OFFSET_MAX_MS}
-          step={5}
-          value={props.offsetMs}
-          aria-label="Loop offset"
-          onChange={(e) => props.onOffset(Number(e.target.value))}
-        />
-        <span className="muted tnum">{props.offsetMs} ms</span>
-      </div>
-      <p className="d-sub">
-        Slide until your takes land on the beat. It applies to every take, including ones already
-        recorded.
-      </p>
+      <OffsetField ms={props.offsetMs} onOffset={props.onOffset} />
       <Switch
         label="Silence while recording"
         hint="For recording without headphones"
@@ -154,6 +151,88 @@ function RecordButton(props: LoopsTabProps) {
     default:
       return assertNever(state);
   }
+}
+
+/**
+ * The loop offset: a number field (applied on Enter or leaving it) and nudge buttons.
+ * Values are clamped to the range; text that isn't a number keeps the last good value.
+ */
+function OffsetField(props: { ms: number; onOffset: (ms: number) => void }) {
+  const [text, setText] = useState(String(props.ms));
+  const [invalid, setInvalid] = useState(false);
+  // A nudge (or the bench) changed it: show the new value. Not a remount, so a tap on a
+  // nudge button right after typing still lands on the same button.
+  const [shown, setShown] = useState(props.ms);
+  if (shown !== props.ms) {
+    setShown(props.ms);
+    setText(String(props.ms));
+    setInvalid(false);
+  }
+  const commit = () => {
+    const r = offsetFromText(text);
+    if (r.kind === "invalid") return setInvalid(true);
+    setInvalid(false);
+    setText(String(r.ms));
+    if (r.ms !== props.ms) props.onOffset(r.ms);
+  };
+  const nudge = (d: number) => props.onOffset(clampOffset(props.ms + d));
+  const label = (d: number) => (d < 0 ? `−${-d}` : `+${d}`);
+  return (
+    <>
+      <div className="offset">
+        <span className="offset-name">
+          Loop offset<small>adjust by ear</small>
+        </span>
+        <div className="offset-ctl" role="group" aria-label="Loop offset">
+          {NUDGES.filter((d) => d < 0).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="chipbtn"
+              aria-label={`${label(d)} ms`}
+              disabled={props.ms <= OFFSET_MIN_MS}
+              onClick={() => nudge(d)}
+            >
+              {label(d)}
+            </button>
+          ))}
+          <input
+            className="text tnum"
+            inputMode="numeric"
+            aria-label="Loop offset in ms"
+            aria-invalid={invalid}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
+          <span className="muted">ms</span>
+          {NUDGES.filter((d) => d > 0).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="chipbtn"
+              aria-label={`${label(d)} ms`}
+              disabled={props.ms >= OFFSET_MAX_MS}
+              onClick={() => nudge(d)}
+            >
+              {label(d)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {invalid ? (
+        <p className="d-sub err" role="alert">
+          “{text}” isn't a number of ms. Still using {props.ms} ms.
+        </p>
+      ) : (
+        <p className="d-sub">
+          Nudge until your takes land on the beat, or type a value ({OFFSET_MIN_MS} to{" "}
+          {OFFSET_MAX_MS} ms). It applies to every take, including ones already recorded.
+        </p>
+      )}
+    </>
+  );
 }
 
 type RowMode = "view" | "rename" | "confirmDelete";

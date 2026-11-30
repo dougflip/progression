@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { TakeRowView } from "../../core/view";
 import type { TakeId } from "../../model/schema";
-import { LoopsTab, type LoopsTabProps } from "./LoopsTab";
+import { LoopsTab, offsetFromText, type LoopsTabProps } from "./LoopsTab";
 
 const noop = () => {};
 const take = (over: Partial<TakeRowView> = {}): TakeRowView => ({
@@ -46,9 +46,11 @@ describe("LoopsTab", () => {
     expect(h).toMatch(/<button type="button" class="rec">● Record over Verse<\/button>/);
     expect(h).toContain("records one pass from bar 1. Pause or stop cancels.");
     expect(h).toContain("No takes on Verse yet.");
-    expect(h).toContain('min="-200" max="500" step="5" aria-label="Loop offset"');
+    expect(h).toContain('role="group" aria-label="Loop offset"');
+    expect(h).toMatch(/aria-label="Loop offset in ms"[^>]*value="50"/);
+    for (const n of ["−50 ms", "−10 ms", "+10 ms", "+50 ms"])
+      expect(h).toContain(`aria-label="${n}"`);
     expect(h).toContain("It applies to every take, including ones already recorded.");
-    expect(h).toContain("50 ms");
     expect(h).toContain("Silence while recording");
     expect(h).toContain("Recordings stay on this device. Shared links don&#x27;t include them.");
   });
@@ -125,5 +127,29 @@ describe("LoopsTab", () => {
     expect(missing).not.toContain('aria-label="Take 1 level"');
     const failed = html({ takes: [take({ problem: { kind: "failed", error: "bad data" } })] });
     expect(failed).toContain("couldn&#x27;t load (bad data)");
+  });
+
+  it("the offset's nudges stop at its limits", () => {
+    expect(html({ offsetMs: 5000 })).toMatch(/aria-label="\+10 ms" disabled=""/);
+    expect(html({ offsetMs: -1000 })).toMatch(/aria-label="−10 ms" disabled=""/);
+    expect(html({ offsetMs: 0 })).not.toContain('disabled=""');
+  });
+});
+
+describe("offsetFromText", () => {
+  it.each([
+    ["350", 350],
+    [" 1200 ms", 1200],
+    ["-40", -40],
+    ["−40", -40],
+    ["12.6", 13],
+    ["35000", 5000],
+    ["-9999", -1000],
+  ])("%s → %d ms", (text, ms) => {
+    expect(offsetFromText(text)).toEqual({ kind: "ok", ms });
+  });
+
+  it.each(["", "abc", "1,200", "--5", "5 s"])("%s isn't a number", (text) => {
+    expect(offsetFromText(text)).toEqual({ kind: "invalid" });
   });
 });

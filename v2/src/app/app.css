@@ -1437,3 +1437,34 @@ textarea.text {
   opacity: 0.35;
   filter: grayscale(1);
 }
+.offset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+.offset-name small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+.offset-ctl {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.offset-ctl .chipbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.4rem;
+}
+.offset-ctl .text {
+  width: 4.5rem;
+  min-height: 44px;
+  text-align: right;
+}
+.d-sub.err {
+  color: var(--danger);
+}

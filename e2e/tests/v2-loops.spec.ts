@@ -119,13 +119,19 @@ test("v2 loops - off while cycling keys", async ({ page }) => {
 test("v2 loops - the offset and silence are saved on this device", async ({ page }) => {
   await page.goto(V2);
   await openLoopsTab(page);
-  await drawer(page).getByRole("slider", { name: "Loop offset" }).fill("120");
+  const offset = drawer(page).getByRole("textbox", { name: "Loop offset in ms" });
+  await offset.fill("1200");
+  await offset.press("Enter");
+  await drawer(page).getByRole("button", { name: "+10 ms" }).click();
+  await expect(offset).toHaveValue("1210");
   await drawer(page)
     .getByRole("switch", { name: /Silence while recording/ })
     .click();
   await page.reload();
   await openLoopsTab(page);
-  await expect(drawer(page).getByRole("slider", { name: "Loop offset" })).toHaveValue("120");
+  await expect(drawer(page).getByRole("textbox", { name: "Loop offset in ms" })).toHaveValue(
+    "1210",
+  );
   await expect(
     drawer(page).getByRole("switch", { name: /Silence while recording/ }),
   ).toHaveAttribute("aria-checked", "true");
