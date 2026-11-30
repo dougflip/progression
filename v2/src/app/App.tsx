@@ -11,6 +11,7 @@ import { docTakeIds, recordAvailability, updateTake } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
 import { STYLES } from "../core/styles";
 import { clampPosition, showSection } from "../core/transport";
+import { canUndo, pushUndo, undo, type UndoStack } from "../core/undo";
 import { nowView, playerView, takeRowsView, type ChipView } from "../core/view";
 import type {
   AppPrefs,
@@ -67,6 +68,7 @@ import { SettingsDrawer, type DrawerTab } from "./stage/SettingsDrawer";
 import type { LoopsTabProps } from "./stage/LoopsTab";
 import { Stage, type StageRecording } from "./stage/Stage";
 import { STARTERS } from "./starters";
+import { SectionEditor } from "./studio/SectionEditor";
 import { Studio } from "./studio/Studio";
 import { deleteTake } from "./takeActions";
 import { useLooper } from "./useLooper";
@@ -138,8 +140,11 @@ type Sheet =
 const isStudioSheet = (sheet: Sheet): sheet is StudioSheet =>
   (STUDIO_SHEETS as readonly string[]).includes(sheet.kind);
 
-/** Home (playing) or the studio (creating). Playback carries on across both. */
-type Screen = "stage" | "studio";
+/**
+ * Home (playing), the studio (creating), or the studio's section editor (one song
+ * section, looped). Playback carries on across them.
+ */
+type Screen = { kind: "stage" } | { kind: "studio" } | { kind: "section"; id: SectionId };
 
 const customKeysOf = (practice: DeepReadonly<Practice>): readonly KeyName[] =>
   practice.cycle.kind === "custom" ? practice.cycle.keys : [];
@@ -152,7 +157,9 @@ export function App() {
   const [tab, setTab] = useState<DrawerTab>("practice");
   const [notice, setNotice] = useState<AppNotice | undefined>(INITIAL.notice);
   const [libraryError, setLibraryError] = useState<string>();
-  const [screen, setScreen] = useState<Screen>("stage");
+  const [screen, setScreen] = useState<Screen>({ kind: "stage" });
+  // The section editor's undo: its edits while it's open.
+  const [undoStack, setUndoStack] = useState<UndoStack<DeepReadonly<Doc>>>([]);
   const [saveError, setSaveError] = useState<SaveError>();
   // The saved practice drops custom keys when another cycle is picked; keep them here.
   const [customKeys, setCustomKeys] = useState<readonly KeyName[]>(() =>
@@ -196,7 +203,10 @@ export function App() {
 
   const edit = useCallback((e: ItemEdit) => setLibrary((l) => editCurrent(l, e, Date.now())), []);
   const onPractice = useCallback((practice: Practice) => edit({ practice }), [edit]);
-  const editDoc = (doc: DeepReadonly<Doc>) => edit({ doc });
+  const editDoc = (doc: DeepReadonly<Doc>) => {
+    if (screen.kind === "section") setUndoStack((st) => pushUndo(st, item.doc, doc));
+    edit({ doc });
+  };
   const close = useCallback(() => setSheet({ kind: "none" }), []);
 
   // What the stage shows: while playing, the doc the audible bar came from.
@@ -355,7 +365,7 @@ export function App() {
     },
     newSong: () => {
       addAndOpen(blankSong(), DEFAULT_PRACTICE, "created");
-      go("studio"); // name it and set its song row
+      go({ kind: "studio" }); // name it and set its song row
     },
     import: (text: string) => {
       const r = readImport(text);
@@ -364,6 +374,23 @@ export function App() {
       close();
       return undefined;
     },
+  };
+
+  // ── The section editor ────────────────────────────────────────────────────────
+  /** Opens the section editor on `id`: it loops that section while it's open. */
+  const openSection = (id: SectionId) => {
+    setUndoStack([]);
+    engine.queueJump(undefined);
+    engine.setScope({ kind: "section", sectionId: id });
+    go({ kind: "section", id });
+  };
+  /** The editor closes: its undo ends. */
+  const leaveSection = () => setUndoStack([]);
+  /** Done: back to the studio and the whole song. */
+  const closeSection = () => {
+    leaveSection();
+    engine.setScope({ kind: "arrangement" });
+    go({ kind: "studio" });
   };
 
   // ── Loops ───────────────────────────────────────────────────────────────────
@@ -385,7 +412,8 @@ export function App() {
           break;
       }
     }
-    go("stage");
+    leaveSection();
+    go({ kind: "stage" });
     setTab("loops");
     setSheet({ kind: "settings" });
   };
@@ -452,11 +480,69 @@ export function App() {
       window.scrollTo(0, 0);
     },
     onSectionCopy: (copy) => setLibrary((l) => addSectionCopy(l, copy, Date.now())),
+    onOpenSection: openSection,
   });
+
+  const now = nowView(
+    shown.doc ?? shown.song,
+    shown.practice,
+    at,
+    scope,
+    transport.status === "playing" ? transport.jump : undefined,
+    playing ? playback.chordIndex : undefined,
+    STYLES,
+  );
+  const recordingNow = looperView.state.kind === "arming" || looperView.state.kind === "recording";
+  // The editor's section, while the open doc (a song) still has it.
+  const editing =
+    screen.kind === "section" &&
+    item.doc.kind === "song" &&
+    item.doc.sections.some((s) => s.id === screen.id)
+      ? { song: item.doc, id: screen.id }
+      : undefined;
+  const inEditing = playing && editing && playback.bar?.sectionId === editing.id;
 
   return (
     <>
-      {screen === "stage" ? (
+      {editing ? (
+        <SectionEditor
+          key={editing.id}
+          song={editing.song}
+          sectionId={editing.id}
+          keyName={view.key}
+          mini={{
+            now,
+            transport,
+            loading,
+            onPlay,
+            onStop: () => engine.stop(),
+            onDone: closeSection,
+            where:
+              scope.kind === "section" && scope.sectionId === editing.id
+                ? `${now.section} (looping)`
+                : undefined,
+            recording: recordingNow,
+          }}
+          playhead={
+            inEditing && playback.bar
+              ? { bar: playback.bar.position.bar, beat: playback.beat ?? 0 }
+              : undefined
+          }
+          sounding={inEditing ? playback.chordIndex : undefined}
+          canUndo={canUndo(undoStack, item.doc)}
+          saveError={saveText}
+          onEdit={editDoc}
+          onUndo={() => {
+            const r = undo(undoStack, item.doc);
+            if (!r) return;
+            setUndoStack(r.stack);
+            edit({ doc: r.doc });
+          }}
+          onSettings={() => setSheet({ kind: "sectionSettings", section: editing.id })}
+          onStartOver={(part) => setSheet({ kind: "startOver", part, section: editing.id })}
+          onLoops={() => showLoops(editing.id)}
+        />
+      ) : screen.kind === "stage" ? (
         <Stage
           view={view}
           transport={transport}
@@ -478,7 +564,7 @@ export function App() {
           onPlay={onPlay}
           onStop={() => engine.stop()}
           onShare={() => setSheet({ kind: "share" })}
-          onEdit={() => go("studio")}
+          onEdit={() => go({ kind: "studio" })}
           saveError={saveText}
           notice={notice && noticeView(notice)}
           onDismissNotice={() => setNotice(undefined)}
@@ -491,22 +577,14 @@ export function App() {
           title={item.doc.title}
           itemKind={item.kind}
           row={studio.row}
-          now={nowView(
-            shown.doc ?? shown.song,
-            shown.practice,
-            at,
-            scope,
-            transport.status === "playing" ? transport.jump : undefined,
-            playing ? playback.chordIndex : undefined,
-            STYLES,
-          )}
+          now={now}
           transport={transport}
           loading={loading}
           saveError={saveText}
           keepError={libraryError}
           onPlay={onPlay}
           onStop={() => engine.stop()}
-          onDone={() => go("stage")}
+          onDone={() => go({ kind: "stage" })}
           onRename={(text) => {
             const title = cleanTitle(text);
             if (title) editDoc({ ...item.doc, title });

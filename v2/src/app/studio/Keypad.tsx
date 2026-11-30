@@ -16,8 +16,11 @@ export interface KeypadProps {
   canDelete: boolean;
   onPress: (key: KeypadKey) => void;
   onDelete: () => void;
-  onType: () => void;
+  /** "⌨ Type instead" (a backing track's progression as text); omitted: not offered. */
+  onType?: (() => void) | undefined;
   onClose: () => void;
+  /** Show the 1 / 2 / 4 bars keys (a song's chords set their length in the inspector). */
+  bars?: boolean | undefined;
 }
 
 export function Keypad(props: KeypadProps) {
@@ -33,9 +36,11 @@ export function Keypad(props: KeypadProps) {
           </b>
           {props.onBass && <span className="ovr"> · pick the bass note</span>}
         </span>
-        <button type="button" className="chipbtn kp-small" onClick={props.onType}>
-          ⌨ Type instead
-        </button>
+        {props.onType && (
+          <button type="button" className="chipbtn kp-small" onClick={props.onType}>
+            ⌨ Type instead
+          </button>
+        )}
         <button type="button" className="chipbtn kp-small" onClick={props.onClose}>
           Close
         </button>
@@ -96,17 +101,18 @@ export function Keypad(props: KeypadProps) {
         >
           /bass
         </button>
-        {view.bars.map((b) => (
-          <button
-            key={b.bars}
-            type="button"
-            className={cx(b.on && "on")}
-            aria-pressed={b.on}
-            onClick={() => onPress({ kind: "bars", bars: b.bars })}
-          >
-            {label(b.bars)}
-          </button>
-        ))}
+        {(props.bars ?? true) &&
+          view.bars.map((b) => (
+            <button
+              key={b.bars}
+              type="button"
+              className={cx(b.on && "on")}
+              aria-pressed={b.on}
+              onClick={() => onPress({ kind: "bars", bars: b.bars })}
+            >
+              {label(b.bars)}
+            </button>
+          ))}
         <button
           type="button"
           aria-label="Delete chord"

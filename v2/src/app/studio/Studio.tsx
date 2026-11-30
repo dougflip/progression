@@ -85,6 +85,8 @@ export interface SectionsProps {
   onAppend: (id: SectionId) => void;
   /** Why a section action (Duplicate, Open in composer) failed, if one did. */
   error?: string | undefined;
+  /** A song section's card opens the section editor. */
+  onOpen?: ((id: SectionId) => void) | undefined;
   /** What only a backing track has: chords edited on its cards, and Open in composer. */
   backing: BackingSectionsProps | undefined;
 }
@@ -262,10 +264,8 @@ function Sections(props: SectionsProps) {
     <div className={cx("st-sections", !backing && "no-dock")}>
       <div className="st-main">
         <div className="h2">Sections</div>
-        {!backing && (
-          <p className="d-sub">
-            Editing a section's chords, drums and bass note by note comes next.
-          </p>
+        {props.onOpen && (
+          <p className="d-sub">Tap a section to edit its chords, drums and bass note by note.</p>
         )}
         {cards.map((card) => {
           const problem = problems[card.id];
@@ -294,6 +294,7 @@ function Sections(props: SectionsProps) {
               onSetting={(setting) => props.onSetting(card.id, setting)}
               onRename={(name) => props.onRename(card.id, name)}
               onDuplicate={() => props.onDuplicate(card.id)}
+              onOpen={props.onOpen && (() => props.onOpen?.(card.id))}
               onDelete={() => {
                 if (sel?.sectionId === card.id) setSel(undefined);
                 props.onDelete(card.id);
@@ -359,7 +360,21 @@ function Sections(props: SectionsProps) {
   );
 }
 
-function MiniPlayer(props: StudioProps) {
+export interface MiniPlayerProps {
+  now: NowView;
+  transport: Transport;
+  loading: boolean;
+  onPlay: () => void;
+  onStop: () => void;
+  onDone: () => void;
+  /** What the section part says instead of the section's name: "Chorus (looping)". */
+  where?: string | undefined;
+  /** The looper is waiting for bar 1 or recording. */
+  recording?: boolean | undefined;
+}
+
+/** The studio's mini player: ■ ▶, what's playing, Done. */
+export function MiniPlayer(props: MiniPlayerProps) {
   const { transport, loading, now } = props;
   const busy = transport.status === "playing" || loading;
   const canStop = transport.status !== "stopped" || transport.cue !== undefined || loading;
@@ -388,7 +403,12 @@ function MiniPlayer(props: StudioProps) {
           "Loading sounds…"
         ) : (
           <>
-            {now.chord && <b>{now.chord}</b>} {now.section} · bar {now.bar}
+            {props.recording && (
+              <span className="rec-dot" aria-label="Recording">
+                ●{" "}
+              </span>
+            )}
+            {now.chord && <b>{now.chord}</b>} {props.where ?? now.section} · bar {now.bar}
             {now.next && ` → ${now.next}`}
           </>
         )}

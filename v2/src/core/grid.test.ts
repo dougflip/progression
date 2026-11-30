@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BackingTrack, Song, type SectionId } from "../model/schema";
+import { BackingTrack, Song, type Meter, type SectionId } from "../model/schema";
 import { blankSong } from "./blank";
 import { generateSong } from "./generate";
 import {
@@ -18,7 +18,7 @@ const A = "a" as SectionId;
 const four = { beatsPerBar: 4, beatUnit: 4 } as const;
 const I = { root: { degree: 1 }, quality: "major" } as const;
 
-function song(section: Partial<Song["sections"][number]> = {}, meter = four): Song {
+function song(section: Partial<Song["sections"][number]> = {}, meter: Meter = four): Song {
   const s = blankSong();
   return Song.parse({
     ...s,

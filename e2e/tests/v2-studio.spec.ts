@@ -308,7 +308,7 @@ test("v2 studio - a song's cards show its chords; no keypad", async ({ page }) =
   await composeBlues(page);
   await expect(card(page, "A").getByLabel("I7 C7, 4 bars")).toBeVisible();
   await expect(card(page, "A").getByRole("button", { name: /^I7/ })).toHaveCount(0);
-  await expect(page.getByText("note by note comes next")).toBeVisible();
+  await expect(page.getByText("Tap a section to edit its chords")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open in composer" })).toHaveCount(0);
 });
 

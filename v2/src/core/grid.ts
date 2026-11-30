@@ -361,3 +361,8 @@ export function noteInspector(
     ),
   };
 }
+
+/** Where the playhead is, in cells: bar `bar` (0-based, in the section), beat `beat` (0-based). */
+export function playheadCell(view: GridView, bar: number, beat: number): number {
+  return (bar * barLength(view.meter) + beat * beatLength(view.meter)) / view.cellTicks;
+}

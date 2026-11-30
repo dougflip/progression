@@ -25,7 +25,8 @@ import { Bpm, Voicing, type Meter, type PatchRef, type Role, type Swing } from "
 import type { DeepReadonly } from "../../model/types";
 import { cx, Sheet, Where } from "../ui/controls";
 import type { SectionChange } from "./SectionCard";
-import { meterCutText } from "./messages";
+import { barsCutText, barsProblemText, meterCutText } from "./messages";
+import type { BarsChange } from "../../core/sectionEdit";
 
 const NEXT_BAR = "While playing, the change starts at the next bar.";
 const SONG_WIDE = "Song setting: sections without their own play this.";
@@ -193,7 +194,12 @@ const PART_TABS: readonly (readonly [GroovePart, string])[] = [
 export interface GroovePickerProps {
   part: GroovePart;
   options: readonly GrooveOption[];
-  current: Groove;
+  /** The groove marked as picked (none: nothing is marked). */
+  current: Groove | undefined;
+  /** The sheet's title (default "Grooves"). */
+  title?: string | undefined;
+  /** What picking does, in place of where it's saved. */
+  foot?: string | undefined;
   onPart: (part: GroovePart) => void;
   onPick: (groove: Groove) => void;
   onClose: () => void;
@@ -204,9 +210,12 @@ export interface GroovePickerProps {
 export function GroovePicker(props: GroovePickerProps) {
   const { part, current, section } = props;
   const isOn = (o: GrooveOption) =>
-    !section?.usesSong && o.style.id === current.style.id && o.variant === current.variant;
+    !section?.usesSong &&
+    current !== undefined &&
+    o.style.id === current.style.id &&
+    o.variant === current.variant;
   return (
-    <Sheet title={titleFor("Grooves", section)} onClose={props.onClose}>
+    <Sheet title={props.title ?? titleFor("Grooves", section)} onClose={props.onClose}>
       <div className="d-tabs" role="tablist" aria-label="Part">
         {PART_TABS.map(([p, text]) => (
           <button
@@ -264,7 +273,7 @@ export function GroovePicker(props: GroovePickerProps) {
           : "Each drawing is one bar: the line over a major chord, then a minor one."}{" "}
         {NEXT_BAR} Pick while playing to hear it.
       </p>
-      <Where>{where(section?.name)}</Where>
+      {props.foot ? <p className="d-sub">{props.foot}</p> : <Where>{where(section?.name)}</Where>}
     </Sheet>
   );
 }
@@ -423,6 +432,136 @@ export function SwingSheet(props: {
       />
       <p className="d-sub">Swing delays the off-beat eighths: 100% is a triplet feel. {NEXT_BAR}</p>
       <Where>{where(section?.name)}</Where>
+    </Sheet>
+  );
+}
+
+/** One of a section's settings in the editor's ⚙: what it plays, and whether it's its own. */
+export interface SectionSettingRow {
+  setting: SectionChange | "bars";
+  value: string;
+  own: boolean;
+}
+
+const ROW_LABELS: Record<SectionSettingRow["setting"], string> = {
+  bars: "Bars",
+  tempo: "♩ Tempo",
+  meter: "Meter",
+  swing: "Swing",
+  voicing: "🎵 Voicing",
+  chords: "🎹 Chord sound",
+  bass: "🎸 Bass sound",
+};
+
+/** The section editor's ⚙: every setting of the section; each opens its sheet. */
+export function SectionSettingsSheet(props: {
+  name: string;
+  rows: readonly SectionSettingRow[];
+  onPick: (setting: SectionSettingRow["setting"]) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet title={`Settings · ${props.name}`} onClose={props.onClose}>
+      <div className="list" role="group" aria-label="Settings">
+        {props.rows.map((r) => (
+          <button
+            key={r.setting}
+            type="button"
+            className="row"
+            onClick={() => props.onPick(r.setting)}
+          >
+            <b>{ROW_LABELS[r.setting]}</b>
+            <small className={cx(r.own && "ovr")}>
+              {r.value}
+              {!r.own && r.setting !== "bars" && " · song"}
+            </small>
+          </button>
+        ))}
+      </div>
+      <Where>{where(props.name)}</Where>
+    </Sheet>
+  );
+}
+
+/**
+ * A section's bars. More adds empty bars at the end; fewer drops what's past the new
+ * end, after a confirm naming it, and can't go below a recording's length.
+ */
+export function BarsSheet(props: {
+  name: string;
+  bars: number;
+  /** What `bars` would do (nothing is applied). */
+  tryBars: (bars: number) => BarsChange;
+  onApply: (change: Extract<BarsChange, { ok: true }>) => void;
+  onClose: () => void;
+}) {
+  const [pending, setPending] = useState<{ bars: number; text: string }>();
+  const [problem, setProblem] = useState<string>();
+  const ask = (bars: number) => {
+    const r = props.tryBars(bars);
+    setPending(undefined);
+    if (!r.ok) return setProblem(barsProblemText(r.problem, props.name));
+    setProblem(undefined);
+    const cut = barsCutText(bars, r.cut, props.name);
+    if (cut) setPending({ bars, text: cut });
+    else props.onApply(r);
+  };
+  const confirm = () => {
+    if (!pending) return;
+    const r = props.tryBars(pending.bars);
+    if (r.ok) props.onApply(r);
+    setPending(undefined);
+  };
+  return (
+    <Sheet title={`Bars · ${props.name}`} onClose={props.onClose}>
+      {pending && (
+        <div className="confirm" role="group" aria-label="Confirm bars">
+          <span className="sp">{pending.text}</span>
+          <button type="button" className="chipbtn danger" onClick={confirm}>
+            Make it {pending.bars}
+          </button>
+          <button type="button" className="chipbtn" onClick={() => setPending(undefined)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      <div className="tempo">
+        {[-4, -1].map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="icon"
+            aria-label={`${-d} fewer`}
+            disabled={props.bars + d < 1}
+            onClick={() => ask(props.bars + d)}
+          >
+            {d}
+          </button>
+        ))}
+        <output className="tempo-val tnum" aria-live="polite">
+          {props.bars} {props.bars === 1 ? "bar" : "bars"}
+        </output>
+        {[1, 4].map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="icon"
+            aria-label={`${d} more`}
+            onClick={() => ask(props.bars + d)}
+          >
+            +{d}
+          </button>
+        ))}
+      </div>
+      {problem && (
+        <p className="banner" role="alert">
+          {problem}
+        </p>
+      )}
+      <p className="d-sub">
+        More bars are empty, at the end. Fewer bars drop what's past the new end. {NEXT_BAR}
+      </p>
+      <Where>{where(props.name)}</Where>
     </Sheet>
   );
 }

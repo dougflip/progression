@@ -14,6 +14,7 @@ import {
   moveNote,
   noteAt,
   partOrigin,
+  pitchOfKind,
   regeneratePart,
   resizeChord,
   resizeNote,
@@ -22,6 +23,7 @@ import {
   setNotePitch,
   setSectionBars,
   toggleHit,
+  withOctave,
 } from "./sectionEdit";
 import { STYLES } from "./styles";
 import { remeterSection } from "./time";
@@ -219,7 +221,7 @@ describe("setSectionBars", () => {
       bars: 3,
       gain: 1,
       recorded: { key: "C", tempo: 120, meter: { beatsPerBar: 4, beatUnit: 4 } },
-    };
+    } as const;
     const s = song({ loops: [take] });
     expect(setSectionBars(s, A, 2)).toEqual({
       ok: false,
@@ -322,5 +324,15 @@ describe("starting a part over", () => {
       STYLES,
     );
     expect(sec(in3).parts.bass).toEqual(viaMeter.parts.bass);
+  });
+});
+
+describe("pitches", () => {
+  it("switches kind keeping the octave, and sets octaves", () => {
+    const p = { kind: "chordTone", tone: 5, octave: -1 } as const;
+    expect(pitchOfKind(p, "chromatic")).toEqual({ kind: "chromatic", semitones: 0, octave: -1 });
+    expect(pitchOfKind(p, "chordTone")).toEqual(p);
+    expect(withOctave(p, 0)).toEqual({ kind: "chordTone", tone: 5 });
+    expect(withOctave(p, 3)).toEqual({ kind: "chordTone", tone: 5, octave: 2 });
   });
 });

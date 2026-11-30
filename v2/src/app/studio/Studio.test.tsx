@@ -220,6 +220,7 @@ function songSections(over: Partial<SectionsProps> = {}): SectionsProps {
     cards: sectionCardsView(song, "C"),
     order: songOrderView(song),
     backing: undefined,
+    onOpen: noop,
     ...over,
   });
 }
@@ -294,9 +295,11 @@ describe("studio sections", () => {
     expect(h.match(/🎙 \d/g)).toHaveLength(1); // only the Chorus has takes
   });
 
-  it("a song: cards and the song order, no keypad and no Open in composer", () => {
+  it("a song: cards open the section editor; no keypad and no Open in composer", () => {
     const h = html({ row: songRowView(song), sections: songSections() });
-    expect(h).toContain("note by note comes next");
+    expect(h).toContain("Tap a section to edit its chords, drums and bass");
+    expect(h).toContain('aria-label="Edit Verse"');
+    expect(h).not.toContain("comes next");
     expect(h).toContain('aria-label="Verse"');
     expect(h).toContain(">+ Section</button>");
     expect(h).toContain('aria-label="Song order"');

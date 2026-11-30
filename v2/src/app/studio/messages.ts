@@ -1,7 +1,8 @@
 /** Text for the studio's typed outcomes: one exhaustive switch per type. */
 
 import type { ProgressionProblem } from "../../core/edit";
-import type { Cut, SectionCut } from "../../core/time";
+import type { BarsProblem } from "../../core/sectionEdit";
+import { isEmptyCut, type Cut, type SectionCut } from "../../core/time";
 import { assertNever } from "../../model/types";
 
 /** Why a progression wasn't used. The section keeps playing its last good one. */
@@ -49,4 +50,22 @@ export function meterCutText(meter: string, cuts: readonly SectionCut[]): string
   );
   const list = each.length > 1 ? `${each.slice(0, -1).join(", ")} and ${each.at(-1)}` : each[0];
   return `${meter} drops ${list}.`;
+}
+
+/** What fewer bars would lose, for its confirm (undefined: nothing). */
+export function barsCutText(bars: number, cut: Cut, name: string): string | undefined {
+  if (isEmptyCut(cut)) return undefined;
+  return `${bars} ${bars === 1 ? "bar" : "bars"} drops ${cutList(cut)} from the end of “${name}”.`;
+}
+
+/** Why a section can't have that many bars. */
+export function barsProblemText(problem: BarsProblem, name: string): string {
+  switch (problem.kind) {
+    case "range":
+      return `A section has ${problem.min} to ${problem.max} bars.`;
+    case "shorterThanTake":
+      return `“${name}” has a ${problem.takeBars}-bar recording, so it can't be shorter. Delete the recording first.`;
+    default:
+      return assertNever(problem);
+  }
 }

@@ -75,7 +75,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 3   | Library, links, import, Share                  | done        |
 | 4   | Studio: backing-track editing                  | done        |
 | 5   | Loops                                          | done        |
-| 6   | Composer: 6a studio for songs, 6b editor       | 6a done     |
+| 6   | Composer: 6a studio for songs, 6b editor       | done        |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
 
 ### 1. Mockup sync (done)
@@ -377,7 +377,7 @@ The looper's wiring then goes in its own module beside `appEngine.ts` (e.g. `app
 
 **Out of scope:** export, take trimming, take offset within the section, time-stretch, and loops in the composer's section editor (chunk 6).
 
-### 6. Composer
+### 6. Composer (done)
 
 Editing a `Song` note by note: the studio for songs (6a), then the section editor (6b). Direction A's studio "section" view (`a-stage.html`: section; grid, tools, inspector) is the look. Two PRs.
 
@@ -423,7 +423,15 @@ Editing a `Song` note by note: the studio for songs (6a), then the section edito
 - **Song order and + Section** work for songs too. + Section adds an empty section in the song meter, 4 bars.
 - **Generalise rather than fork.** Make 4b's section functions take a `Doc` where the logic is the same (rename, delete, order, tempo, sound), with a `switch` on `kind` where it isn't. One card component, with a song variant of its view data.
 
-**6b: the section editor**
+**6b result (done).** Built:
+
+- Core (own commit): `core/sectionEdit.ts` (hits, chords, notes added, moved, resized, removed with typed `EditProblem`s; `setSectionBars` with a `Cut` and a typed `BarsProblem`; `regeneratePart`, `partFromGroove`, `seedProgression`, `partOrigin`; `pitchOfKind`, `withOctave`), `core/grid.ts` (`GRIDS`, `gridChoices`, `gridView`, `chordInspector`, `noteInspector`, `placeText`, `lengthText`, `pitchLabel`, `playheadCell`), `core/undo.ts` (`pushUndo`, `canUndo`, `undo`).
+- UI: `studio/SectionEditor.tsx` (header, tools, grid, inspector), `MiniPlayer` exported from `Studio.tsx` (with "Chorus (looping)" and ●), `Keypad` without bars or Type instead. `StudioSheets.tsx`: `SectionSettingsSheet` (the editor's ⚙), `BarsSheet`, and `GroovePicker` with a title, words and no current pick for Start over. `messages.ts`: `barsCutText`, `barsProblemText`. `appStudio.tsx`: sheets `sectionSettings`, `bars`, `startOver`; a song card's chords open the editor; `sectionTakes` for a deleted section's takes. `App.tsx`: `Screen` is a union with `section`; `openSection` / `closeSection`; edits while the editor is open go on its undo stack.
+- Decided with the user: one PR; Draw toggles drum hits (no drum selection or inspector); Start over on a section without a seed writes one, its progression from the chords; the 🎙 lane goes to the stage's Loops tab (the editor closes, the section stays looped).
+- Mine (tune on the phone): a drawn chord is the I up to the bar's end or the next chord; a drawn note is a root one cell long; ◀ ▶ − + step by one grid cell; the drum lanes are kick, snare, hat, open hat, crash, plus any other with hits, the rest under "+ more"; part headers say "from Rock busy · edited", "your own" or "empty"; undo covers the sheets opened from the editor and ends when something else changes the item (a recording); a grid a meter can't divide (⅛ triplets in 7/8) isn't offered.
+- e2e: `e2e/tests/v2-editor.spec.ts` (the brief's five flows).
+
+**6b brief as written**
 
 Know from 6a:
 
@@ -434,8 +442,6 @@ Know from 6a:
 - Wire the song card's tap to open the editor, and remove the "note by note comes next" line.
 - Use `openWith` for anything that opens an item.
 - Small clean-up: `appStudio.tsx` collects a deleted section's take ids by hand; use `sectionTakes` (`core/looper.ts`).
-
-Know from 6a: `setSectionMeter` / `remeterSection` and the swing presets are built, as is the meter sheet's confirm (`MeterSheet`, `meterCutText`). The section editor's ⚙ can open the studio's section sheets (`StudioSheet` with `section`). Song cards don't open the editor yet: wire the tap (and replace the "comes next" line in `Studio.tsx`).
 
 - **Header:**
   - the mini player, showing "Chorus (looping)" and a ● marker while recording (closes open question 5)
@@ -494,5 +500,11 @@ Add questions found during a chunk here, with the chunk number.
 - (6a) Song cards show the chords but not the gaps between them (a bar with no chord). The 6b grid shows them; add a gap token if the cards mislead. (chunk 7)
 - (6a) The song row's meter and swing chips have no icon ("4/4", "Straight"). Tune the words on a phone. (chunk 7)
 - (6a) The meter confirm counts what's dropped, not chords or notes that get shorter. (chunk 7)
+- (6b) The grid doesn't scroll to follow the playhead. On a phone about one bar shows, so the playhead is off screen most of a longer loop. Follow it while playing (and stop following while the user scrolls)? (chunk 7)
+- (6b) Moving and resizing are ◀ ▶ − + by one grid step; there's no drag. Fine for small moves; long ones take many taps. (chunk 7)
+- (6b) A drawn chord is always the I; starting from the previous chord might be quicker. (chunk 7)
+- (6b) After Start over on a section without a seed, the new seed names the same groove for both parts, so once the other part has notes its header reads "from Funk busy · edited". (chunk 7)
+- (6b) On laptop the inspector sits under the grid, not in a side panel; the grid's bar is capped at 520 px. (chunk 7)
+- (6b) The keypad's degree keys on a song chord work as in 4b (a degree gives its diatonic chord). Song chords never had a bars key, so length is only in the inspector. (chunk 7)
 - (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (chunk 7)
 - (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (chunk 7)

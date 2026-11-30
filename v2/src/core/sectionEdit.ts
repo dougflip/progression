@@ -541,3 +541,30 @@ function sameData(a: unknown, b: unknown): boolean {
     sameData((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pitches (the bass inspector)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type PitchKind = Pitch["kind"];
+
+/** `pitch` as another kind: its first value (root, degree 1, the tonic), same octave. */
+export function pitchOfKind(pitch: R<Pitch>, kind: PitchKind): Pitch {
+  if (pitch.kind === kind) return structuredClone(pitch) as Pitch;
+  const octave = pitch.octave ? { octave: pitch.octave } : {};
+  switch (kind) {
+    case "chordTone":
+      return { kind, tone: 1, ...octave };
+    case "scaleDegree":
+      return { kind, step: { degree: 1 }, ...octave };
+    case "chromatic":
+      return { kind, semitones: 0, ...octave };
+  }
+}
+
+/** `pitch` moved to `octave` (−2…2; 0 is left out). */
+export function withOctave(pitch: R<Pitch>, octave: number): Pitch {
+  const { octave: _old, ...rest } = structuredClone(pitch) as Pitch;
+  const clamped = Math.max(-2, Math.min(2, Math.round(octave)));
+  return (clamped === 0 ? rest : { ...rest, octave: clamped }) as Pitch;
+}
