@@ -220,7 +220,13 @@ The studio from `a-stage.html` (create state; the presets picker) for backing tr
 
 **4b: sections**
 
-Know from 4a: section groove overrides set `drumsStyle` / `bassStyle` on the section (add a `setSectionGroove` beside `setTrackGroove`; decide whether a section's `style` is rewritten the same way). `sectionSettings` already reports each part with its source. The studio's placeholder line ("Editing sections … comes next") goes. The mini player's `nowView` takes the engine's chord index, as the token highlight will.
+Know from 4a:
+
+- **Section grooves (decided by the coordinator):** add `setSectionGroove` beside `setTrackGroove` in `core/edit.ts`. A section only ever writes per-part fields (`drumsStyle` + `drums`, or `bassStyle` + `bass`), so each part is overridden or not on its own; "Song default" removes that part's fields. If a section has an old `style`, expand it into per-part fields for the parts that lack one, then drop it. An override equal to the track's groove is still kept (the user set it).
+- `sectionSettings` already reports each part with its source.
+- The studio's placeholder line ("Editing sections … comes next") goes.
+- The mini player's `nowView` takes the engine's chord index; the lit token uses the same one.
+- **New items open in the studio (decided):** "+ New song" and "Open in composer" both open the new item in the studio (a song's studio is the song row until chunk 6). Update `decisions.md` (Library and Screens).
 
 - **Section cards**: name, bars, section colour, and the chord tokens (numeral and name in the key, a bars badge). The token sounding now is lit, from the engine's `chord` event.
 - **Card overrides**: the grooves, ♩ tempo and sounds, in the accent outline when set. "+ change" adds one; "Song default (_value_)" removes it.
@@ -233,9 +239,9 @@ Know from 4a: section groove overrides set `drumsStyle` / `bassStyle` on the sec
 - **Text that doesn't parse**: keep it as a draft on the card, show the error inline, and keep playing the last good progression. (This was open since chunk 1; confirm it with the user as the rule for every field that takes text.)
 - **Song order**: the arrangement as a road map, repeats folded ("Verse ×2", from a view function), with add, remove and reorder. On a phone use move buttons; drag is optional on laptop.
 - **+ Section.**
-- **Open in composer**: `generateSong` → a new song item (`origin: "created"`), with its recordings copied by `copyDocForItem` (`app/appLibrary.ts`). Until chunk 6 it opens on the stage.
+- **Open in composer**: `generateSong` → a new song item (`origin: "created"`), with its recordings copied by `copyDocForItem` (`app/appLibrary.ts`). It opens in the studio.
 
-**Also in chunk 4 (decided):** the first lap of a fourths or fifths cycle keeps the song key's own spelling (Eb, not D#). Later laps keep v1's spelling. Change `lapKeys` (`core/settings.ts`) and update its tests and any goldens deliberately.
+**Also in 4b (decided; moved from 4a):** the first lap of a fourths or fifths cycle keeps the song key's own spelling (Eb, not D#). Later laps keep v1's spelling. Change `lapKeys` (`core/settings.ts`) and update its tests and any goldens deliberately.
 
 **Tests**
 
@@ -271,13 +277,10 @@ Add questions found during a chunk here, with the chunk number.
 - (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 6)
 - (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
 - (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. The groove picker (chunk 4a) may replace it. (chunk 6)
-- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. (chunk 6)
+- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. The 4a groove drawing does the same (no built-in style has such hits yet). (chunk 6)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
 - (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
-- (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Add one?
-- (4a) The studio's Key chip works while cycling (the cycle starts from it); the stage hides its key picker then. Fine, or match the stage?
-- (4a) The groove drawing puts a hit that starts off the 16th grid (none in today's styles) in the 16th it starts in.
-- (4a) "+ New song" still opens on the stage. Open it in the studio now that it exists, or wait for the composer? (chunk 4b or 6)
+- (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Decide after using it on a phone. (chunk 7)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
