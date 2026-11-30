@@ -37,6 +37,23 @@ describe("local storage", () => {
     expect(loadLibrary(kv, 0)).toEqual({ kind: "loaded", store });
   });
 
+  it("a failed save says why: storage full, or anything else", () => {
+    const failing = (e: unknown): KeyValueStore => ({
+      getItem: () => null,
+      setItem: () => {
+        throw e;
+      },
+    });
+    expect(saveLibrary(failing(new DOMException("full", "QuotaExceededError")), store)).toEqual({
+      ok: false,
+      error: { kind: "quotaExceeded" },
+    });
+    expect(saveLibrary(failing(new Error("disabled")), store)).toEqual({
+      ok: false,
+      error: { kind: "failed", message: "disabled" },
+    });
+  });
+
   it("an unreadable library is backed up, never wiped", () => {
     const kv = memory({ [KEYS.library]: '{"version":1,"items":[]}' });
     const r = loadLibrary(kv, 42);
@@ -67,9 +84,9 @@ describe("local storage", () => {
     const full: KeyValueStore = {
       getItem: () => null,
       setItem: () => {
-        throw new Error("QuotaExceededError");
+        throw new DOMException("full", "QuotaExceededError");
       },
     };
-    expect(saveMix(full, DEFAULT_MIX)).toEqual({ ok: false, error: "QuotaExceededError" });
+    expect(saveMix(full, DEFAULT_MIX)).toEqual({ ok: false, error: { kind: "quotaExceeded" } });
   });
 });

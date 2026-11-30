@@ -99,6 +99,11 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 | ⚙ App                             | `AppPrefs.theme`, `AppPrefs.keepAwake`; `SOUND_CREDITS`                                                                            |
 | Library: starters                 | starters (the `starter-*` fixtures) → Scratch (`loadStarter`); confirm when Scratch is `edited`                                    |
 | Song-level settings (studio)      | backing: `BackingTrack.style/drumsStyle/bassStyle/drums/bass/voicing/tempo/instruments`; song: `Song.defaults.tempo/swing/voicing` |
+| Studio: mini player               | `nowView(...)`: sounding chord (engine `chord` event), section, bar, next chord                                                    |
+| Studio: title                     | `doc.title` (Scratch: Keep → new item)                                                                                             |
+| Studio: song row                  | `songRowView(doc)`; edits `setTempo`, `setVoicing`, `setSound`, `setTrackGroove` (`core/edit.ts`)                                  |
+| Groove picker                     | `grooveOptions(part, STYLES)`; current = `trackGroove(doc, part)`                                                                  |
+| Autosave banner                   | `saveLibrary` → `SaveError` → `saveErrorText`                                                                                      |
 | Backing edit: sections, overrides | `BackingSection.*` (an override is a present field)                                                                                |
 | Backing edit: arrangement         | `BackingTrack.arrangement`                                                                                                         |
 | Song overview: cards              | `Section.name/bars/chords`, `overrides`, `loops.length`                                                                            |

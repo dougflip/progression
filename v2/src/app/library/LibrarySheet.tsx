@@ -13,6 +13,7 @@ import type { Starter } from "../../storage/library";
 import type { IncomingProblem } from "../../storage/share";
 import { cx, Sheet, Where } from "../ui/controls";
 import { recordings, timeAgo } from "../ui/format";
+import { KeepForm } from "./KeepForm";
 import { incomingText } from "./messages";
 
 type R<T> = DeepReadonly<T>;
@@ -229,31 +230,6 @@ function DeleteConfirm(props: { item: Saved; onCancel: () => void; onDelete: () 
         Delete
       </button>
     </div>
-  );
-}
-
-function KeepForm(props: { title: string; onKeep: (title: string) => void }) {
-  const [name, setName] = useState(props.title);
-  return (
-    <form
-      className="lib-keep"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) props.onKeep(name);
-      }}
-    >
-      <input
-        className="text"
-        aria-label="Name to keep it as"
-        placeholder="Name it to keep it"
-        maxLength={80}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button type="submit" className="chipbtn" disabled={!name.trim()}>
-        Keep
-      </button>
-    </form>
   );
 }
 

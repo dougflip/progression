@@ -10,7 +10,7 @@
  *   total movement wins.
  */
 
-import type { ChordQuality } from "../model/schema";
+import type { ChordQuality, Voicing } from "../model/schema";
 
 const VOICED_INTERVALS: Record<ChordQuality, readonly number[]> = {
   major: [0, 4, 7],
@@ -79,3 +79,10 @@ export function voiceChord(
 
   return { midi: [r - 12, ...upper].sort((a, b) => a - b), upper, registerRoot: r };
 }
+
+/** What the UI calls each voicing mode, with a one-line hint. */
+export const VOICING_LABELS: Record<Voicing, { name: string; hint: string }> = {
+  root: { name: "Root", hint: "Every chord in root position" },
+  "voice-lead": { name: "Lead", hint: "Smooth moves between chords, carried across laps" },
+  "voice-lead-loop": { name: "Lead/loop", hint: "Smooth moves, fresh from the top of each lap" },
+};

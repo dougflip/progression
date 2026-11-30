@@ -72,7 +72,14 @@ export function loadPrefs(kv: KeyValueStore): AppPrefs {
   return fields as AppPrefs;
 }
 
-export type SaveResult = { ok: true } | { ok: false; error: string };
+/** Why a save didn't happen. Firefox calls a full store `NS_ERROR_DOM_QUOTA_REACHED`. */
+export type SaveError =
+  /** The browser refused to store more (storage full). */
+  | { kind: "quotaExceeded" }
+  /** Anything else: storage disabled, a private mode that refuses writes. */
+  | { kind: "failed"; message: string };
+
+export type SaveResult = { ok: true } | { ok: false; error: SaveError };
 
 export const saveLibrary = (kv: KeyValueStore, store: LibraryStore) =>
   safeSet(kv, KEYS.library, JSON.stringify(store));
@@ -100,6 +107,14 @@ function safeSet(kv: KeyValueStore, key: string, value: string): SaveResult {
     kv.setItem(key, value);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: toSaveError(e) };
   }
+}
+
+function toSaveError(e: unknown): SaveError {
+  const name = e instanceof DOMException || e instanceof Error ? e.name : "";
+  if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
+    return { kind: "quotaExceeded" };
+  }
+  return { kind: "failed", message: e instanceof Error ? e.message : String(e) };
 }

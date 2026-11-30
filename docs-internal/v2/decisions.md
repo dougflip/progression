@@ -42,13 +42,19 @@ Background and goals: `version-2.md`.
 Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep the earlier decisions until their chunk confirms the change (`m8-plan.md` → "Where direction A differs").
 
 - **The stage is home** in both modes, stopped or playing: what's playing, big. No automatic view switching; playback continues across screens.
-  - Top: the title ▾ (opens the library) with "♩ tempo · style" (songs: meter; "Rock / Funk" when drums and bass differ) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
+  - Top: the title ▾ (opens the library) with "♩ tempo · style" (songs: meter; "Rock / Funk" when drums and bass differ) for the section on stage, overrides in the accent colour. ✎ opens the studio.
   - The key ("Key of C", tap to change `doc.key`; while cycling it shows the lap's key, and the KEY strip says the rest), the section's chord tiles, beat dots, the SONG road, the KEY strip while cycling.
   - The dock: ⚙, ■, ▶/❚❚, ↗ Share. It replaces the action bar on the stage.
   - One-time notices (a shared link or import opened, a link that couldn't be read, a library that had to be reset) show as a banner under the title, dismissed with OK.
 - **⚙ drawer** (one sheet, tabs) holds everything you adjust while playing: **Practice** (cycle, custom keys, "When a section ends: Go on / Repeat it"), **Mix** (mute and level per channel, named by the sound playing), **App** (theme, keep-awake, sound credits; loop offset and "silence while recording" join with Loops). The Loops tab comes in chunk 5. It replaces the separate Mix and Settings sheets.
 - Sheets slide up from the bottom with Close at the top right (a side panel on wide screens). Escape or the backdrop also closes them.
-- Still to come (earlier decisions stand until then): the studio for editing (chunk 4), "Open in composer" and "New song" opening the new item in the studio.
+- **The studio** (✎) edits the open item; **Done** returns to the stage. Playback carries on across both.
+  - The mini player on top: ■, ▶/❚❚, the sounding chord, section and bar → the next chord (`nowView`, following advance, loops and a queued jump), Done.
+  - Title: renamed in place (Enter or leaving the field saves; blank puts the old name back). Scratch shows its Keep form instead.
+  - The song row, labelled **Song** (sections without their own setting play these): Key, ♩ tempo, "🥁 Drums · Rock simple", "🎸 Bass · Rock simple", 🎵 voicing, 🎹 chord sound, 🎸 bass sound. 🎸 means bass everywhere; the word says groove vs sound. Each opens a sheet; a change is heard from the next bar. Sounds offer the role's built-ins. A song's row has no grooves (its parts are notes, edited in the composer).
+  - The groove picker: a tab per part, every style × simple/busy drawn small from the style data (drums: cymbals, snare, kick; bass: its line over a major and a minor chord), the current one marked. Setting a track's groove writes one form: `style` is the drums' style, `bassStyle` only when the bass differs.
+- **Autosave failures** (storage full, storage refused) show an alert banner on the stage and in the studio until a save works again. Text: `saveErrorText`.
+- Still to come (earlier decisions stand until then): sections, chords and the song order in the studio (chunk 4b); "Open in composer" and "New song" opening the new item in the studio.
 
 ## Player UI
 
@@ -186,7 +192,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 - Everything autosaves. Rename an item from its ✎ Edit screen (the doc's `title` is the item name); there's no separate rename in the library.
 - **Scratch**: one reusable backing-track item for quick jams. "Keep" (name prefilled with Scratch's title) saves it as a new item (`origin: "created"`), opens it, and resets Scratch to the first starter.
 - **Duplicate** adds "‹title› copy" (not opened). **Delete** confirms inline, naming the recordings; deleting the open item opens Scratch. Scratch can't be deleted.
-- **+ New song**: one empty 4-bar section in C, ♩ 120 (`core/blank.ts`). Opens on the stage until the studio exists.
+- **+ New song**: one empty 4-bar section in C, ♩ 120 (`core/blank.ts`). Opens on the stage; ✎ renames it and sets its song row. Section editing comes with the composer.
 - **Starters** (v1's built-in presets) load a copy into Scratch, with an inline confirm if Scratch has edits. First run opens Scratch pre-filled, so the app is never empty.
 - "Open in composer" and "New song" create new song items; the source recipe is untouched.
 - The URL is for sharing only: generated on Share, read on open. It doesn't mirror state while you edit. The `?s=` param is removed from the address at startup, before it's read, so a refresh never adds the item twice (opening the same link twice adds two items).

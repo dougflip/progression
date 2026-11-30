@@ -6,7 +6,11 @@
 
 import {
   barLength,
+  MAX_SECTION_BARS,
+  PPQ,
+  Variant,
   type BackingTrack,
+  type DrumInstrument,
   type Bpm,
   type Doc,
   type KeyName,
@@ -18,17 +22,18 @@ import {
   type Song,
   type StyleRef,
   type Swing,
-  type Variant,
   type Voicing,
 } from "../model/schema";
-import type { PlayScope, Position } from "../model/runtime";
+import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
 import type { DeepReadonly, NonEmpty } from "../model/types";
-import { generateSong, ownPartStyle, partStyle } from "./generate";
+import { trackGroove } from "./edit";
+import { generateSong, ownPartStyle, partStyle, type GroovePart } from "./generate";
 import { formatNumeral } from "./numerals";
 import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
-import type { Styles } from "./styles";
+import { STYLE_LABELS, VARIANT_LABELS, type Styles } from "./styles";
 import { chordName } from "./spelling";
+import { nextPosition } from "./transport";
 
 type R<T> = DeepReadonly<T>;
 
@@ -208,4 +213,170 @@ export function playerView(
       };
     }),
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The studio
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A groove as the studio names it: "Rock simple". */
+export function grooveText(style: R<StyleRef>, variant: Variant): string {
+  return `${STYLE_LABELS[style.id]} ${VARIANT_LABELS[variant].toLowerCase()}`;
+}
+
+/** The studio's song row: the song-level values (what sections without overrides play). */
+export type SongRowView = {
+  key: KeyName;
+  tempo: Bpm;
+  voicing: Voicing;
+  /** Sounds the song row picks. Drums aren't offered (one kit). */
+  sounds: Record<"chords" | "bass", R<PatchRef>>;
+} & (
+  | {
+      kind: "backingTrack";
+      grooves: Record<GroovePart, { style: R<StyleRef>; variant: Variant; text: string }>;
+    }
+  | { kind: "song" }
+);
+
+export function songRowView(doc: R<Doc>): SongRowView {
+  switch (doc.kind) {
+    case "backingTrack": {
+      const groove = (part: GroovePart) => {
+        const g = trackGroove(doc, part);
+        return { ...g, text: grooveText(g.style, g.variant) };
+      };
+      return {
+        kind: "backingTrack",
+        key: doc.key,
+        tempo: doc.tempo,
+        voicing: doc.voicing,
+        sounds: {
+          chords: doc.instruments?.chords ?? DEFAULT_INSTRUMENTS.chords,
+          bass: doc.instruments?.bass ?? DEFAULT_INSTRUMENTS.bass,
+        },
+        grooves: { drums: groove("drums"), bass: groove("bass") },
+      };
+    }
+    case "song":
+      return {
+        kind: "song",
+        key: doc.key,
+        tempo: doc.defaults.tempo,
+        voicing: doc.defaults.voicing,
+        sounds: { chords: doc.instruments.chords, bass: doc.instruments.bass },
+      };
+  }
+}
+
+/** One row of a groove's small drawing: 16 sixteenth steps, `true` = a hit or note. */
+export interface GrooveRow {
+  label: string;
+  steps: boolean[];
+}
+
+/** A pickable groove: one style × variant for one part, drawn small. */
+export interface GrooveOption {
+  style: StyleRef;
+  variant: Variant;
+  name: string; // "Rock"
+  variantName: string; // "Simple"
+  rows: GrooveRow[];
+}
+
+/** How the drawing groups drums: kick, snare-like, and cymbals. */
+const DRUM_ROWS: readonly { label: string; drums: readonly DrumInstrument[] }[] = [
+  { label: "Cymbals", drums: ["hat", "hatOpen", "ride", "rideBell", "crash"] },
+  { label: "Snare", drums: ["snare", "clap", "tom", "tom2"] },
+  { label: "Kick", drums: ["kick"] },
+];
+
+const SIXTEENTH = PPQ / 4;
+const steps16 = (ticks: readonly number[]): boolean[] => {
+  const steps = Array.from({ length: 16 }, () => false);
+  for (const t of ticks) steps[Math.min(15, Math.floor(t / SIXTEENTH))] = true;
+  return steps;
+};
+
+/**
+ * Every groove for a part (each style × simple/busy), from the real style data. A
+ * drum groove draws three rows (cymbals, snare, kick); a bass groove one row per
+ * chord quality (major, minor), since the phrase depends on the chord.
+ */
+export function grooveOptions(part: GroovePart, styles: Styles): GrooveOption[] {
+  return Object.values(styles).flatMap((def) =>
+    Variant.options.map((variant): GrooveOption => {
+      const rows: GrooveRow[] =
+        part === "drums"
+          ? DRUM_ROWS.map((r) => ({
+              label: r.label,
+              steps: steps16(r.drums.flatMap((d) => def.drums[variant][d] ?? [])),
+            }))
+          : (["major", "minor"] as const).map((q) => ({
+              label: q === "major" ? "Major" : "Minor",
+              steps: steps16(def.bass[variant][q].map((n) => n.start)),
+            }));
+      return {
+        style: { kind: "builtin", id: def.id },
+        variant,
+        name: def.label,
+        variantName: VARIANT_LABELS[variant],
+        rows,
+      };
+    }),
+  );
+}
+
+/** The studio's mini player: what's sounding and what comes next. */
+export interface NowView {
+  chord: string | undefined; // "Dm7"; undefined when the section has no chords there
+  section: string;
+  bar: number; // 1-based, in the section
+  next: string | undefined;
+}
+
+/**
+ * What's sounding at `at` (the chord `chordIndex`, or the first chord in the bar) and
+ * the next chord to sound, following the transport's rules (advance, loops, a queued
+ * jump, the next lap's key). `undefined` next = nothing different comes up.
+ */
+export function nowView(
+  doc: R<Doc>,
+  practice: R<Practice>,
+  at: Position,
+  scope: PlayScope,
+  jump: Jump | undefined,
+  chordIndex: number | undefined,
+  styles: Styles,
+): NowView {
+  const song: R<Song> = doc.kind === "song" ? doc : generateSong(doc, styles);
+  const source = { song, practice } as EngineSource;
+  const view = playerView(doc, practice, at, scope, styles);
+  const chipAt = (v: PlayerView, bar: number) => v.chips.find((c) => c.bars.includes(bar));
+  const current =
+    (chordIndex !== undefined ? view.chips[chordIndex] : undefined) ??
+    chipAt(view, view.section.bar);
+  const base = {
+    chord: current?.name,
+    section: view.section.name,
+    bar: view.section.bar + 1,
+  };
+
+  const following = current && view.chips[current.chordIndex + 1];
+  if (following) return { ...base, next: following.name };
+
+  // Step bar by bar until a different chord or a new pass of a section.
+  let t: Extract<Transport, { status: "playing" }> = { status: "playing", scope, at };
+  if (jump) t.jump = jump;
+  for (let i = 0; i < MAX_SECTION_BARS * 2; i++) {
+    const prev = t.at;
+    t = nextPosition(source, t);
+    const v = playerView(doc, practice, t.at, scope, styles);
+    const chip = chipAt(v, t.at.bar);
+    const newPass = t.at.bar <= prev.bar || t.at.arrIdx !== prev.arrIdx || t.at.lap !== prev.lap;
+    if (chip && (newPass || chip.chordIndex !== current?.chordIndex)) {
+      return { ...base, next: chip.name };
+    }
+  }
+  return { ...base, next: undefined };
 }

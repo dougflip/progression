@@ -37,6 +37,10 @@ export interface StageProps {
   onPlay: () => void;
   onStop: () => void;
   onShare: () => void;
+  /** Opens the studio (✎). */
+  onEdit: () => void;
+  /** Why the library can't be saved, if it can't. */
+  saveError?: string | undefined;
   /** A one-time message (a shared link opened, an import, a reset library). */
   notice?: NoticeView | undefined;
   onDismissNotice?: () => void;
@@ -61,7 +65,22 @@ export function Stage(props: StageProps) {
           <Meta settings={view.settings} />
         </button>
         <span className="sp" />
+        <button
+          type="button"
+          className="icon"
+          aria-label="Edit"
+          title="Edit: the studio"
+          onClick={props.onEdit}
+        >
+          ✎
+        </button>
       </div>
+
+      {props.saveError && (
+        <p className="banner" role="alert">
+          {props.saveError}
+        </p>
+      )}
 
       {props.notice && <Notice notice={props.notice} onDismiss={props.onDismissNotice} />}
       {error !== undefined && (

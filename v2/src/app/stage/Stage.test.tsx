@@ -50,6 +50,7 @@ function props(env: ShareEnvelope, over: Partial<StageProps> = {}, arrIdx = 0): 
     onPlay: noop,
     onStop: noop,
     onShare: noop,
+    onEdit: noop,
     ...over,
   };
 }
@@ -152,5 +153,22 @@ describe("Stage", () => {
     expect(out).not.toContain('aria-label="Change key"');
     expect(count(out, /title="(Play|Repeat) this key next"/)).toBe(12);
     expect(out).toContain("icon lit");
+  });
+
+  it("✎ opens the studio; a save failure shows as an alert", () => {
+    const env = { version: 2, doc: STARTERS[0]!.doc } as ShareEnvelope;
+    expect(html(props(env))).toContain('aria-label="Edit"');
+    expect(html(props(env, { saveError: "Can't save" }))).toContain('role="alert">Can&#x27;t save');
+  });
+
+  it("split grooves show both styles in the meta, each marked on its own", () => {
+    const env = fixtures.find((f) => f.name === "backing-split-grooves.json")!.env;
+    expect(html(props(env))).toMatch(/title="Drums">Rock<\/span> \/ <span title="Bass">Funk</);
+    // The bridge overrides only its bass style.
+    expect(html(props(env, {}, 1))).toMatch(
+      /title="Drums">Rock<\/span> \/ <span class="ovr" title="Bass">Ballad</,
+    );
+    // The outro's style covers both parts: one name, marked.
+    expect(html(props(env, {}, 2))).toContain('<span class="ovr">Shuffle</span>');
   });
 });

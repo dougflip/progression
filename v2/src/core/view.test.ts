@@ -4,7 +4,15 @@ import { BackingTrack, Song, type SectionId } from "../model/schema";
 import { generateSong } from "./generate";
 import { DEFAULT_PRACTICE } from "./settings";
 import { STYLES } from "./styles";
-import { playerView, SECTION_COLORS, sectionColor, sectionSettings } from "./view";
+import {
+  grooveOptions,
+  nowView,
+  playerView,
+  SECTION_COLORS,
+  sectionColor,
+  sectionSettings,
+  songRowView,
+} from "./view";
 
 const ARR: PlayScope = { kind: "arrangement" };
 const id = (s: string) => s as SectionId;
@@ -197,5 +205,88 @@ describe("playerView", () => {
     const v = playerView(song, DEFAULT_PRACTICE, { arrIdx: 0, lap: 0, bar: 0 }, ARR, STYLES);
     expect(v.barLength).toBe(144);
     expect(v.chips.map((c) => c.bars)).toEqual([[0], [0, 1], [2]]);
+  });
+});
+
+describe("the studio", () => {
+  it("songRowView: a backing track's song-level values, each groove named", () => {
+    const split = BackingTrack.parse({ ...bt, bassStyle: { kind: "builtin", id: "funk" } });
+    expect(songRowView(split)).toEqual({
+      kind: "backingTrack",
+      key: "Eb",
+      tempo: 100,
+      voicing: "root",
+      sounds: {
+        chords: { kind: "builtin", id: "pad-v1" },
+        bass: { kind: "builtin", id: "bass-v1" },
+      },
+      grooves: {
+        drums: { style: { kind: "builtin", id: "pop" }, variant: "simple", text: "Pop simple" },
+        bass: { style: { kind: "builtin", id: "funk" }, variant: "simple", text: "Funk simple" },
+      },
+    });
+    expect(songRowView(generateSong(bt, STYLES))).toMatchObject({ kind: "song", tempo: 100 });
+  });
+
+  it("grooveOptions: every style × variant, drawn from the style data", () => {
+    const drums = grooveOptions("drums", STYLES);
+    expect(drums).toHaveLength(Object.keys(STYLES).length * 2);
+    const pop = drums.find((o) => o.style.id === "pop" && o.variant === "simple")!;
+    expect(pop).toMatchObject({ name: "Pop", variantName: "Simple" });
+    const row = (label: string) =>
+      pop.rows
+        .find((r) => r.label === label)!
+        .steps.map((x) => (x ? "x" : "."))
+        .join("");
+    expect(row("Kick")).toBe("x.......x.......");
+    expect(row("Snare")).toBe("....x.......x...");
+    expect(row("Cymbals")).toBe("x.x.x.x.x.x.x.x.");
+
+    const bass = grooveOptions("bass", STYLES).find(
+      (o) => o.style.id === "pop" && o.variant === "simple",
+    )!;
+    expect(bass.rows.map((r) => r.label)).toEqual(["Major", "Minor"]);
+    expect(bass.rows[0]!.steps.map((x) => (x ? "x" : ".")).join("")).toBe("x...x...x...x...");
+  });
+
+  describe("nowView", () => {
+    const at = (arrIdx: number, bar: number) => ({ arrIdx, lap: 0, bar });
+    const now = (pos: ReturnType<typeof at>, chord?: number, practice = DEFAULT_PRACTICE) =>
+      nowView(bt, practice, pos, ARR, undefined, chord, STYLES);
+
+    it("names the sounding chord, the section and bar, and the next chord", () => {
+      // Verse: I (2 bars) bVII7 (1) IV/I (2); Chorus: vi.
+      expect(now(at(0, 0), 0)).toEqual({ chord: "Eb", section: "Verse", bar: 1, next: "Db7" });
+      expect(now(at(0, 3), 2)).toEqual({ chord: "Ab/Eb", section: "Verse", bar: 4, next: "Cm" });
+    });
+
+    it("without a sounding chord, uses the chord in the bar", () => {
+      expect(now(at(0, 1))).toMatchObject({ chord: "Eb", next: "Db7" });
+    });
+
+    it("follows the transport: repeats in manual advance, a queued jump", () => {
+      const manual = { ...DEFAULT_PRACTICE, advance: "manual" as const };
+      expect(now(at(1, 0), 0, manual)).toMatchObject({ chord: "Cm", next: "Cm" });
+      const jumped = nowView(
+        bt,
+        DEFAULT_PRACTICE,
+        at(0, 0),
+        ARR,
+        { kind: "chord", arrIdx: 1, bar: 0, chordIndex: 0 },
+        0,
+        STYLES,
+      );
+      expect(jumped.next).toBe("Db7"); // the next chord in the section still comes first
+      const sectionJump = nowView(
+        bt,
+        DEFAULT_PRACTICE,
+        at(0, 3),
+        ARR,
+        { kind: "section", arrIdx: 2 },
+        2,
+        STYLES,
+      );
+      expect(sectionJump.next).toBe("Eb");
+    });
   });
 });
