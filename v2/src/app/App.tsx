@@ -6,20 +6,17 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { blankSong } from "../core/blank";
 import { docTakeIds, recordAvailability, updateTake } from "../core/looper";
-import { DEFAULT_PRACTICE } from "../core/settings";
+import { DEFAULT_PRACTICE, hasSection } from "../core/settings";
 import { STYLES } from "../core/styles";
-import { clampPosition, showSection } from "../core/transport";
+import { chordTap, clampPosition, keyTap, sectionTap, showSection } from "../core/transport";
 import { canUndo, pushUndo, undo, type UndoStack } from "../core/undo";
 import { nowView, playerView, takeRowsView, type ChipView } from "../core/view";
 import type {
-  AppPrefs,
   Doc,
   ItemId,
   KeyName,
   LibraryStore,
-  Mix,
   Origin,
   Practice,
   SectionId,
@@ -31,35 +28,23 @@ import {
   addRecordedTake,
   addSectionCopy,
   cleanTitle,
-  copyTitle,
   currentItem,
-  deleteItem,
   editCurrent,
-  firstRunLibrary,
-  keepScratch,
-  loadStarter,
   openItem,
   savedItems,
   scratchItem,
   type ItemEdit,
-  type Starter,
 } from "../storage/library";
-import {
-  loadLibrary,
-  loadMix,
-  loadPrefs,
-  saveLibrary,
-  saveMix,
-  savePrefs,
-  type SaveError,
-} from "../storage/local";
-import { readImport, readLink, SHARE_PARAM, type Incoming } from "../storage/share";
+import { saveLibrary, saveMix, savePrefs, type SaveError } from "../storage/local";
+import { readLink, type Incoming } from "../storage/share";
 import { engine, setOpenItem, toSource } from "./appEngine";
-import { copyDocForItem, deleteItemAudio, deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
+import { deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
+import { libraryActions } from "./appLibraryActions";
 import { browserCanRecord, looper, record, setLooperItem, setLooperPrefs } from "./appLooper";
+import { startup, takeLinkParam } from "./appStartup";
 import { STUDIO_SHEETS, StudioSheets, useStudioSections, type StudioSheet } from "./appStudio";
 import { LibrarySheet } from "./library/LibrarySheet";
-import { noticeView, saveErrorText, storeErrorText, type AppNotice } from "./library/messages";
+import { noticeView, saveErrorText, type AppNotice } from "./library/messages";
 import { BROWSER_SHARE, ShareSheet } from "./library/ShareSheet";
 import type { LoopsAvailability } from "./loopsText";
 import { cuedChips, loopsSection, shownPosition } from "./player/derive";
@@ -74,46 +59,6 @@ import { deleteTake } from "./takeActions";
 import { useLooper } from "./useLooper";
 import { usePlayback } from "./usePlayback";
 import { useWakeLock } from "./useWakeLock";
-
-/** Reads the device's saved state once, at startup. */
-function startup(): {
-  library: LibraryStore;
-  mix: Mix;
-  prefs: AppPrefs;
-  notice: AppNotice | undefined;
-} {
-  const now = Date.now();
-  const loaded = loadLibrary(localStorage, now);
-  let library: LibraryStore;
-  let notice: AppNotice | undefined;
-  switch (loaded.kind) {
-    case "loaded":
-      library = loaded.store;
-      break;
-    case "invalid":
-      console.warn(
-        `library: the saved library doesn't read (kept as ${loaded.backupKey}); starting fresh`,
-        loaded.errors,
-      );
-      library = firstRunLibrary(STARTERS[0]!, randomId() as ItemId, now);
-      notice = { kind: "libraryReset", backupKey: loaded.backupKey };
-      break;
-    case "none":
-      library = firstRunLibrary(STARTERS[0]!, randomId() as ItemId, now);
-      break;
-  }
-  return { library, mix: loadMix(localStorage), prefs: loadPrefs(localStorage), notice };
-}
-
-/** A shared link's param, taken out of the address at once so a refresh doesn't add it again. */
-function takeLinkParam(): string | undefined {
-  const url = new URL(location.href);
-  const param = url.searchParams.get(SHARE_PARAM);
-  if (param === null) return undefined;
-  url.searchParams.delete(SHARE_PARAM);
-  history.replaceState(history.state, "", url);
-  return param;
-}
 
 const INITIAL = startup();
 const LINK_PARAM = takeLinkParam();
@@ -217,31 +162,10 @@ export function App() {
   const loading = playback.sounds.kind === "loading";
   const saveText = saveError && saveErrorText(saveError);
 
-  const onChip = (chip: ChipView) => {
-    const j = transport.status === "playing" ? transport.jump : undefined;
-    const again =
-      j?.kind === "chord" && j.chordIndex === chip.chordIndex && j.arrIdx === view.arrIdx;
-    engine.queueJump(
-      again
-        ? undefined
-        : {
-            kind: "chord",
-            arrIdx: view.arrIdx ?? at.arrIdx,
-            bar: chip.bars[0]!,
-            chordIndex: chip.chordIndex,
-          },
-    );
-  };
-  const onSection = (arrIdx: number) => {
-    const j = transport.status === "playing" ? transport.jump : undefined;
-    engine.queueJump(
-      j?.kind === "section" && j.arrIdx === arrIdx ? undefined : { kind: "section", arrIdx },
-    );
-  };
-  const onKeyLap = (lap: number) => {
-    const queued = transport.status === "playing" ? transport.keyJump : undefined;
-    engine.queueKeyJump(queued === lap ? undefined : lap);
-  };
+  const onChip = (chip: ChipView) =>
+    engine.queueJump(chordTap(transport, view.arrIdx ?? at.arrIdx, chip.bars[0]!, chip.chordIndex));
+  const onSection = (arrIdx: number) => engine.queueJump(sectionTap(transport, arrIdx));
+  const onKeyLap = (lap: number) => engine.queueKeyJump(keyTap(transport, lap));
   // A failed ▶ is reported through the engine's `error` event (the stage's banner).
   const onPlay = () => (playing || loading ? engine.pause() : void engine.play().catch(() => {}));
 
@@ -275,6 +199,8 @@ export function App() {
     if (sound === "stop") leaveItem();
     setLibrary(change);
     setCustomKeys(customKeysOf(practice));
+    // A notice is about the item it came with (a link, an import, Open in composer).
+    setNotice(undefined);
   };
 
   /** Opens what `next` has open. */
@@ -304,77 +230,17 @@ export function App() {
     );
   }, []); // once, at startup
 
-  const library$ = {
-    open: (id: ItemId) => {
-      if (id !== library.currentItemId) switchTo(openItem(library, id));
-      close();
-    },
-    starter: (starter: Starter) => {
-      const scratch = scratchItem(library);
-      switchTo(loadStarter(library, starter, Date.now()));
-      // Scratch's recordings went with its doc.
-      if (docTakeIds(scratch.doc).length > 0) deleteItemAudio(scratch.id);
-      close();
-    },
-    keep: async (text: string) => {
-      const title = cleanTitle(text);
-      if (!title) return;
-      const scratch = scratchItem(library);
-      const id = randomId() as ItemId;
-      const copied = await copyDocForItem({ ...scratch.doc, title }, id);
-      if (!copied.ok)
-        return setLibraryError(`Couldn't keep Scratch. ${storeErrorText(copied.error)}`);
-      if (copied.doc.kind !== "backingTrack") throw new Error("Scratch holds a backing track");
-      const kept = copied.doc;
-      setLibraryError(undefined);
-      // A take still being recorded belongs to Scratch, which is reset: drop it.
-      looper.cancel();
-      // The kept item opens. If Scratch was open, the same music carries on.
-      openWith(
-        (l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()),
-        scratch.practice,
-        library.currentItemId === scratch.id ? "carryOn" : "stop",
-      );
-      deleteItemAudio(scratch.id);
-      close();
-    },
-    duplicate: async (sourceId: ItemId) => {
-      const source = library.items.find((it) => it.id === sourceId);
-      if (!source) return;
-      const id = randomId() as ItemId;
-      const copied = await copyDocForItem(
-        { ...source.doc, title: copyTitle(source.doc.title) },
-        id,
-      );
-      if (!copied.ok) return setLibraryError(`Couldn't duplicate. ${storeErrorText(copied.error)}`);
-      setLibraryError(undefined);
-      setLibrary((l) =>
-        addItem(
-          l,
-          { doc: copied.doc, practice: source.practice, origin: "created" },
-          id,
-          Date.now(),
-        ),
-      );
-    },
-    delete: (id: ItemId) => {
-      setLibraryError(undefined);
-      if (id === library.currentItemId) switchTo(deleteItem(library, id));
-      else setLibrary((l) => deleteItem(l, id));
-      deleteItemAudio(id);
-    },
-    newSong: () => {
-      addAndOpen(blankSong(), DEFAULT_PRACTICE, "created");
-      go({ kind: "studio" }); // name it and set its song row
-    },
-    import: (text: string) => {
-      const r = readImport(text);
-      if (!r.ok) return r.problem;
-      addIncoming(r.envelope, "imported", r.hadTakes);
-      close();
-      return undefined;
-    },
-  };
+  const library$ = libraryActions({
+    library,
+    setLibrary,
+    switchTo,
+    openWith,
+    addAndOpen,
+    addIncoming,
+    setError: setLibraryError,
+    close,
+    toStudio: () => go({ kind: "studio" }),
+  });
 
   // ── The section editor ────────────────────────────────────────────────────────
   /** Opens the section editor on `id`: it loops that section while it's open. */
@@ -495,9 +361,7 @@ export function App() {
   const recordingNow = looperView.state.kind === "arming" || looperView.state.kind === "recording";
   // The editor's section, while the open doc (a song) still has it.
   const editing =
-    screen.kind === "section" &&
-    item.doc.kind === "song" &&
-    item.doc.sections.some((s) => s.id === screen.id)
+    screen.kind === "section" && item.doc.kind === "song" && hasSection(item.doc, screen.id)
       ? { song: item.doc, id: screen.id }
       : undefined;
   const inEditing = playing && editing && playback.bar?.sectionId === editing.id;

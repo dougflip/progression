@@ -1,4 +1,5 @@
 /** The studio and its sheets rendered to HTML: mini player, title or Keep, the song row, pickers. */
+import { emptyCut } from "../../core/time";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { blankSong } from "../../core/blank";
@@ -411,6 +412,30 @@ describe("keypad and song order", () => {
     expect(h).toMatch(/aria-label="Delete chord" disabled/);
     expect(h).toContain("⌨ Type instead");
     expect(h.match(/aria-label="Quality"/g)).toHaveLength(1);
+    expect(h).not.toContain("kp-problem");
+  });
+
+  it("keypad: shows why the last press wasn't used", () => {
+    const view = keypadView(
+      { chord: { root: { degree: 1 }, quality: "major" }, target: "root" },
+      "C",
+      4,
+    );
+    const h = renderToStaticMarkup(
+      <Keypad
+        view={view}
+        where="Verse · chord 1 of 1"
+        onBass={false}
+        canDelete={false}
+        problem={progressionProblemText({ kind: "tooLong", bars: 68, max: 64 }).text}
+        onPress={noop}
+        onDelete={noop}
+        onClose={noop}
+      />,
+    );
+    expect(h).toContain(
+      'class="sec-problem kp-problem">That&#x27;s 68 bars; a section can have up to 64.',
+    );
   });
 
   it("song order: repeats folded, in colour, with an add button per section", () => {
@@ -527,6 +552,17 @@ describe("songs in the studio", () => {
     // An empty section says so.
     const empty = sectionCardsView(addSection(song, sid("n")), "C").at(-1)!;
     expect(card(empty)).toContain("No chords yet.");
+    // A stretch with no chord shows as a gap token; the sounding chord is still lit by index.
+    const gappy = Song.parse({
+      ...song,
+      sections: song.sections.map((s, i) =>
+        i === 0 ? { ...s, chords: s.chords.filter((_, j) => j !== 0) } : s,
+      ),
+    });
+    const g = card(sectionCardsView(gappy, "C")[0]!, 0);
+    expect(g).toMatch(/class="tok gap[^"]*" aria-label="No chord/);
+    expect(g).toContain("no chord");
+    expect(g.indexOf("no chord")).toBeLessThan(g.indexOf("playing"));
   });
 
   it("+ change offers a song section's meter, swing and voicing too", () => {
@@ -592,11 +628,30 @@ describe("songs in the studio", () => {
   it("names what a meter change cuts", () => {
     expect(
       meterCutText("3/4", [
-        { sectionId: sid("v"), name: "Verse", cut: { chords: 2, hits: 8, notes: 0 } },
-        { sectionId: sid("c"), name: "Chorus", cut: { chords: 0, hits: 1, notes: 1 } },
+        { sectionId: sid("v"), name: "Verse", cut: { ...emptyCut(), chords: 2, hits: 8 } },
+        { sectionId: sid("c"), name: "Chorus", cut: { ...emptyCut(), hits: 1, notes: 1 } },
       ]),
     ).toBe(
-      "3/4 drops 2 chords and 8 drum hits from the end of each bar in “Verse” and 1 drum hit and 1 bass note in “Chorus”.",
+      "3/4 drops 2 chords and 8 drum hits at the end of each bar in “Verse”, and drops 1 drum hit and 1 bass note in “Chorus”.",
+    );
+  });
+
+  it("names what a meter change makes shorter", () => {
+    expect(
+      meterCutText("3/4", [
+        { sectionId: sid("v"), name: "Verse", cut: { ...emptyCut(), shortChords: 2 } },
+      ]),
+    ).toBe("3/4 shortens 2 chords at the end of each bar in “Verse”.");
+    expect(
+      meterCutText("3/4", [
+        {
+          sectionId: sid("v"),
+          name: "Verse",
+          cut: { ...emptyCut(), chords: 1, hits: 4, shortNotes: 1 },
+        },
+      ]),
+    ).toBe(
+      "3/4 drops 1 chord and 4 drum hits, and shortens 1 bass note at the end of each bar in “Verse”.",
     );
   });
 });

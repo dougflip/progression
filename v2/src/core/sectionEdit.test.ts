@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BackingTrack, Song, type SectionId, type TakeId } from "../model/schema";
+import { BackingTrack, SectionSeed, Song, type SectionId, type TakeId } from "../model/schema";
 import { blankSong } from "./blank";
 import { setSectionMeter } from "./edit";
 import { generateSong } from "./generate";
@@ -18,6 +18,7 @@ import {
   regeneratePart,
   resizeChord,
   resizeNote,
+  seedPartGroove,
   seedProgression,
   setChord,
   setNotePitch,
@@ -26,7 +27,7 @@ import {
   withOctave,
 } from "./sectionEdit";
 import { STYLES } from "./styles";
-import { remeterSection } from "./time";
+import { isEmptyCut, remeterSection } from "./time";
 
 const A = "a" as SectionId;
 const BAR = 192;
@@ -201,14 +202,14 @@ describe("setSectionBars", () => {
     const r = setSectionBars(full, A, 6);
     if (!r.ok) throw new Error();
     expect(sec(r.song).bars).toBe(6);
-    expect(r.cut).toEqual({ chords: 0, hits: 0, notes: 0 });
+    expect(isEmptyCut(r.cut)).toBe(true);
     valid(r.song);
   });
 
   it("drops what starts past the new end and clips a chord that ran over", () => {
     const r = setSectionBars(full, A, 1);
     if (!r.ok) throw new Error();
-    expect(r.cut).toEqual({ chords: 1, hits: 2, notes: 1 });
+    expect(r.cut).toEqual({ chords: 1, hits: 2, notes: 1, shortChords: 1, shortNotes: 0 });
     expect(sec(r.song).chords).toEqual([{ ...I, start: 0, duration: BAR }]);
     expect(sec(r.song).drums.kick).toEqual([0]);
     valid(r.song);
@@ -299,9 +300,44 @@ describe("starting a part over", () => {
       style: funk,
       drums: "busy",
       bass: "busy",
+      parts: ["drums"],
     });
     expect(partOrigin(r, A, "bass", STYLES)).toEqual({ kind: "empty" });
     valid(r);
+  });
+
+  it("a new seed covers only the part started over; the other stays your own", () => {
+    const s = song({
+      chords: [{ ...I, start: 0, duration: 4 * BAR }],
+      parts: { bass: [{ start: 0, duration: 48, pitch: { kind: "chordTone", tone: 1 } }] },
+    });
+    const drums = regeneratePart(s, A, "drums", { style: funk, variant: "busy" }, STYLES);
+    expect(partOrigin(drums, A, "drums", STYLES)).toMatchObject({ kind: "groove", edited: false });
+    expect(partOrigin(drums, A, "bass", STYLES)).toEqual({ kind: "own" });
+    expect(sec(drums).parts.bass).toEqual(sec(s).parts.bass);
+    // Starting the bass over too: the seed covers both, so `parts` goes.
+    const both = regeneratePart(drums, A, "bass", { style: funk, variant: "simple" }, STYLES);
+    expect(sec(both).seed?.parts).toBeUndefined();
+    expect(partOrigin(both, A, "bass", STYLES)).toMatchObject({ kind: "groove", edited: false });
+    expect(partOrigin(both, A, "drums", STYLES)).toMatchObject({ kind: "groove", edited: false });
+    valid(both);
+    // The Start over picker marks the seed's groove only for a part it made.
+    expect(seedPartGroove(drums, A, "drums")).toEqual({ style: funk, variant: "busy" });
+    expect(seedPartGroove(drums, A, "bass")).toBeUndefined();
+    expect(seedPartGroove(s, A, "drums")).toBeUndefined();
+  });
+
+  it("a seed lists each part once", () => {
+    const seed = {
+      progression: "I",
+      barsPerChord: 1,
+      style: funk,
+      drums: "simple",
+      bass: "simple",
+    } as const;
+    expect(SectionSeed.safeParse({ ...seed, parts: ["bass"] }).success).toBe(true);
+    expect(SectionSeed.safeParse({ ...seed, parts: ["bass", "bass"] }).success).toBe(false);
+    expect(SectionSeed.safeParse({ ...seed, parts: [] }).success).toBe(false);
   });
 
   it("an empty part is empty; one without a seed is your own", () => {

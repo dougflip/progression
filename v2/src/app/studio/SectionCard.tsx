@@ -393,19 +393,30 @@ function SongTokenList(props: {
   const { card } = props;
   return (
     <div className="tokens" aria-label={`${card.name} chords`}>
-      {card.tokens.map((t, i) => (
-        <span
-          key={i}
-          className={cx("tok", t.bars > 1 && "w2", props.sounding === i && "playing")}
-          aria-label={`${t.numeral} ${t.name}${t.length ? `, ${t.length}` : ""}`}
-        >
-          <span className="n">
-            {t.numeral}
-            {t.length && ` · ${t.length}`}
+      {card.tokens.map((t, i) =>
+        t.kind === "gap" ? (
+          <span
+            key={i}
+            className={cx("tok gap", t.bars > 1 && "w2")}
+            aria-label={`No chord${t.length ? `, ${t.length}` : ", 1 bar"}`}
+          >
+            <span className="n">–{t.length && ` · ${t.length}`}</span>
+            <span className="c">no chord</span>
           </span>
-          <span className="c">{t.name}</span>
-        </span>
-      ))}
+        ) : (
+          <span
+            key={i}
+            className={cx("tok", t.bars > 1 && "w2", props.sounding === t.index && "playing")}
+            aria-label={`${t.numeral} ${t.name}${t.length ? `, ${t.length}` : ""}`}
+          >
+            <span className="n">
+              {t.numeral}
+              {t.length && ` · ${t.length}`}
+            </span>
+            <span className="c">{t.name}</span>
+          </span>
+        ),
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@
  * The keypad's selection and typed drafts are the studio's own (not saved).
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProgressionProblem } from "../../core/edit";
 import type { GroovePart } from "../../core/generate";
 import {
@@ -226,6 +226,9 @@ function Sections(props: SectionsProps) {
   const selCard = sel && backingCards(cards).find((c) => c.id === sel.sectionId);
   const selChord = sel && selCard && tokenChord(selCard.progression, sel.index);
   const active = sel && selCard && selChord ? { sel, card: selCard, chord: selChord } : undefined;
+  const dock = useRef<HTMLElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => keepAboveDock(main.current, dock.current), [sel?.sectionId, sel?.index]);
 
   const onPress = (key: KeypadKey) => {
     if (!active) return;
@@ -262,7 +265,7 @@ function Sections(props: SectionsProps) {
 
   return (
     <div className={cx("st-sections", !backing && "no-dock")}>
-      <div className="st-main">
+      <div className="st-main" ref={main}>
         <div className="h2">Sections</div>
         {props.onOpen && (
           <p className="d-sub">Tap a section to edit its chords, drums and bass note by note.</p>
@@ -335,9 +338,12 @@ function Sections(props: SectionsProps) {
         )}
       </div>
       {backing && (
-        <aside className="kp-dock">
+        <aside className="kp-dock" ref={dock}>
           {active ? (
             <Keypad
+              problem={
+                problems[active.card.id] && progressionProblemText(problems[active.card.id]!).text
+              }
               view={keypadView(
                 { chord: active.chord, target: active.sel.target },
                 props.keyName,
@@ -358,6 +364,21 @@ function Sections(props: SectionsProps) {
       )}
     </div>
   );
+}
+
+/**
+ * On a phone the keypad docks over the bottom of the screen: scroll the selected
+ * chord up above it, so you see what you're changing.
+ */
+function keepAboveDock(main: HTMLElement | null, dock: HTMLElement | null) {
+  const tok = main?.querySelector<HTMLElement>(".tok.sel");
+  if (!tok || !dock) return;
+  const t = tok.getBoundingClientRect();
+  const d = dock.getBoundingClientRect();
+  const covered = t.bottom > d.top && t.top < d.bottom && t.right > d.left && t.left < d.right;
+  if (!covered) return;
+  tok.style.scrollMarginBottom = `${d.height + 12}px`;
+  tok.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 export interface MiniPlayerProps {

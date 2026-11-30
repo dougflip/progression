@@ -136,3 +136,64 @@ test("v2 loops - the offset and silence are saved on this device", async ({ page
     drawer(page).getByRole("switch", { name: /Silence while recording/ }),
   ).toHaveAttribute("aria-checked", "true");
 });
+
+/** The take ids with audio saved on this device. */
+async function audioIds(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open("progression-v2");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const req = open.result.transaction("loopAudio").objectStore("loopAudio").getAllKeys();
+          req.onsuccess = () => resolve(req.result.map(String));
+          req.onerror = () => reject(req.error);
+        };
+      }),
+  );
+}
+
+/** Section 2's take ids in the open item. */
+async function section2Takes(page: Page): Promise<string[]> {
+  const doc = (await savedDoc(page)) as unknown as {
+    sections: { name: string; loops?: { id: string }[] }[];
+  };
+  return (doc.sections.find((s) => s.name === "Section 2")?.loops ?? []).map((t) => t.id);
+}
+
+test("v2 loops - a take survives Keep and Open in composer, each with its own audio", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await shortSectionOnStage(page);
+  await drawer(page).getByRole("button", { name: "● Record over Section 2" }).click();
+  await expect(drawer(page).getByRole("group", { name: "Take 1" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await drawer(page).getByRole("button", { name: "Close" }).click();
+  const [recorded] = await section2Takes(page);
+  expect(recorded).toBeDefined();
+
+  // Keep: the kept item has the take, under a new id with its own audio.
+  await page.locator(".s-title").click();
+  const library = page.getByRole("dialog", { name: "Library" });
+  await library.getByRole("textbox", { name: "Name to keep it as" }).fill("Kept loop");
+  await library.getByRole("button", { name: "Keep" }).click();
+  await expect(page.locator(".s-title")).toContainText("Kept loop");
+  const [kept] = await section2Takes(page);
+  expect(kept).toBeDefined();
+  expect(kept).not.toBe(recorded);
+  await expect.poll(() => audioIds(page)).toContain(kept);
+
+  // Open in composer: the song's Section 2 has it too, with its own audio again.
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Open in composer" }).click();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    "Kept loop (song)",
+  );
+  const [composed] = await section2Takes(page);
+  expect(composed).toBeDefined();
+  expect([recorded, kept]).not.toContain(composed);
+  await expect.poll(() => audioIds(page)).toContain(composed);
+  await expect(page.getByRole("region", { name: "Section 2", exact: true })).toContainText("🎙 1");
+});

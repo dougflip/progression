@@ -1,4 +1,5 @@
 /** The section editor rendered to HTML: header, tools, grid, inspector, and its sheets. */
+import { emptyCut } from "../../core/time";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { blankSong } from "../../core/blank";
@@ -8,7 +9,7 @@ import { grooveOptions } from "../../core/view";
 import { STYLES } from "../../core/styles";
 import type { Transport } from "../../model/runtime";
 import { BackingTrack, Song, type SectionId, type TakeId } from "../../model/schema";
-import { barsCutText, barsProblemText } from "./messages";
+import { barsCutText, barsProblemText, editProblemText } from "./messages";
 import { Inspector, SectionEditor, type SectionEditorProps } from "./SectionEditor";
 import { BarsSheet, GroovePicker, SectionSettingsSheet } from "./StudioSheets";
 
@@ -136,11 +137,34 @@ describe("SectionEditor", () => {
     expect(h).toContain("from Rock busy");
     expect(h).toContain("from Rock simple");
   });
+
+  it("says why an edit wasn't made, inline", () => {
+    expect(html()).not.toContain('class="sec-problem"');
+    const h = html({ initialProblem: { kind: "occupied" } });
+    expect(h).toMatch(/class="sec-problem" role="alert">Something already starts there/);
+  });
+});
+
+describe("editProblemText", () => {
+  it("has words for every edit problem", () => {
+    expect(editProblemText({ kind: "occupied" })).toContain("already starts there");
+    expect(editProblemText({ kind: "outside" })).toContain("past the end of the section");
+    expect(editProblemText({ kind: "overlaps" })).toContain("run into another chord");
+  });
 });
 
 describe("Inspector", () => {
   const inspector = (sel: Parameters<typeof Inspector>[0]["sel"]) =>
-    renderToStaticMarkup(<Inspector {...props()} sel={sel} grid="eighth" onSelect={noop} />);
+    renderToStaticMarkup(
+      <Inspector
+        {...props()}
+        sel={sel}
+        grid="eighth"
+        name="Chorus"
+        onSelect={noop}
+        onProblem={noop}
+      />,
+    );
 
   it("a chord: its name, place and length, steps, and the keypad without bars", () => {
     const h = inspector({ kind: "chord", index: 0, target: "root" });
@@ -200,10 +224,13 @@ describe("editor sheets", () => {
     );
     expect(h).toContain("1 bar");
     expect(h).toMatch(/aria-label="1 fewer" disabled=""/);
-    expect(barsCutText(1, { chords: 1, hits: 3, notes: 0 }, "Chorus")).toBe(
-      "1 bar drops 1 chord and 3 drum hits from the end of “Chorus”.",
+    expect(barsCutText(1, { ...emptyCut(), chords: 1, hits: 3 }, "Chorus")).toBe(
+      "1 bar drops 1 chord and 3 drum hits at the end of “Chorus”.",
     );
-    expect(barsCutText(2, { chords: 0, hits: 0, notes: 0 }, "Chorus")).toBeUndefined();
+    expect(barsCutText(1, { ...emptyCut(), hits: 3, shortChords: 1 }, "Chorus")).toBe(
+      "1 bar drops 3 drum hits and shortens 1 chord at the end of “Chorus”.",
+    );
+    expect(barsCutText(2, emptyCut(), "Chorus")).toBeUndefined();
     expect(barsProblemText({ kind: "shorterThanTake", takeBars: 2 }, "Chorus")).toContain(
       "2-bar recording",
     );

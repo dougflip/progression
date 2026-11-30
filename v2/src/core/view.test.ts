@@ -328,7 +328,7 @@ describe("section cards and the song order", () => {
       tempo: { value: 120, from: "section" },
     });
     // Names follow the key asked for (the lap's key while cycling).
-    expect(sectionCardsView(bt, "A")[1]!.tokens[0]!.name).toBe("F#m");
+    expect(sectionCardsView(bt, "A")[1]!.tokens[0]).toMatchObject({ name: "F#m" });
   });
 
   it("a song's cards: chords from its events, lengths in bars or beats, its own meter and swing", () => {
@@ -352,7 +352,14 @@ describe("section cards and the song order", () => {
     });
     const [verse, chorus] = sectionCardsView(song, "C");
     expect(verse).toMatchObject({ kind: "song", bars: 5, ownMeter: false, plays: 2 });
-    expect(verse!.tokens[0]).toEqual({ numeral: "I", name: "C", bars: 2, length: "2 bars" });
+    expect(verse!.tokens[0]).toEqual({
+      kind: "chord",
+      index: 0,
+      numeral: "I",
+      name: "C",
+      bars: 2,
+      length: "2 bars",
+    });
     expect(chorus).toMatchObject({
       kind: "song",
       ownMeter: true,
@@ -360,10 +367,36 @@ describe("section cards and the song order", () => {
       swing: { value: 0.33, from: "section" },
       voicing: { from: "song" },
       tokens: [
-        { numeral: "vi", name: "Am", length: "2 beats" },
-        { numeral: "IV", name: "F", length: undefined },
+        { kind: "chord", index: 0, numeral: "vi", name: "Am", length: "2 beats" },
+        { kind: "gap", length: "1 beat" },
+        { kind: "chord", index: 1, numeral: "IV", name: "F", length: undefined },
       ],
     });
+  });
+
+  it("a song card shows a gap token where no chord sounds, and no tokens when it has no chords", () => {
+    const base = generateSong(bt, STYLES);
+    const song = Song.parse({
+      ...base,
+      sections: base.sections.map((s, i) =>
+        i === 0
+          ? {
+              ...s,
+              bars: 4,
+              chords: [{ start: 192, duration: 192, root: { degree: 5 }, quality: "major" }],
+              drums: {},
+              parts: { bass: [] },
+            }
+          : { ...s, chords: [] },
+      ),
+    });
+    const [first, second] = sectionCardsView(song, "C");
+    expect(first!.tokens).toEqual([
+      { kind: "gap", bars: 1, length: undefined },
+      { kind: "chord", index: 0, numeral: "V", name: "G", bars: 1, length: undefined },
+      { kind: "gap", bars: 2, length: "2 bars" },
+    ]);
+    expect(second!.tokens).toEqual([]);
   });
 
   it("sound options: built-ins, then a song's own patches for the role", () => {
