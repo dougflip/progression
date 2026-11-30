@@ -172,6 +172,12 @@ export function copyTitle(title: string): string {
   return title.slice(0, 80 - suffix.length).trimEnd() + suffix;
 }
 
+/** The name "Open in composer" gives the new song: "‹title› (song)", at most 80 characters. */
+export function composerTitle(title: string): string {
+  const suffix = " (song)";
+  return title.slice(0, 80 - suffix.length).trimEnd() + suffix;
+}
+
 /** A trimmed name, or undefined if it's empty. At most 80 characters. */
 export function cleanTitle(text: string): string | undefined {
   const t = text.trim().slice(0, 80).trim();

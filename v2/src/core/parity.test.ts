@@ -184,11 +184,13 @@ describe("cycle keys", () => {
   const song = (key: KeyName) => ({ key }) as Song;
   const v1Cycle = { fourths: "4ths", fifths: "5ths" } as const;
 
+  // Differs from v1 on purpose: the first lap keeps the song key's own spelling.
   it.each(KEYS)("fourths and fifths from %s match v1's keys and registers", (key) => {
     for (const kind of ["fourths", "fifths"] as const) {
       const keys = lapKeys(song(key), { ...DEFAULT_PRACTICE, cycle: { kind } });
       const shifts = v1.getShiftsForCycle(v1Cycle[kind], []);
-      expect(keys).toEqual(shifts.map((s) => v1.resolvedKeyName(key, s, v1Cycle[kind])));
+      const v1Keys = shifts.map((s) => v1.resolvedKeyName(key, s, v1Cycle[kind]));
+      expect(keys).toEqual([key, ...v1Keys.slice(1)]);
       keys.forEach((_, lap) => {
         expect(tonicMidi(keys, lap)).toBe(v1.KEY_MIDI[key]! + v1.clampShift(shifts[lap]!));
       });

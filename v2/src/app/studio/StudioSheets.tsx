@@ -1,7 +1,8 @@
 /**
- * Sheets opened from the studio's song row: tempo, voicing, a sound per role, and
- * the groove picker (drums and bass, each a style × variant drawn small). Each
- * pick edits the song at once; while playing it's heard from the next bar.
+ * Sheets opened from the studio's song row or a section card: tempo, voicing, a sound
+ * per role, the groove picker (drums and bass, each a style × variant drawn small),
+ * and a section's "+ change" menu. Each pick edits at once; while playing it's heard
+ * from the next bar. For a section, a "Song default" row removes its own setting.
  */
 
 import type { GroovePart } from "../../core/generate";
@@ -16,6 +17,38 @@ import { cx, Sheet, Where } from "../ui/controls";
 const NEXT_BAR = "While playing, the change starts at the next bar.";
 const SONG_WIDE = "Song setting: sections without their own play this.";
 
+/** A sheet opened for one section: its name, and the row that goes back to the song's value. */
+export interface ForSection {
+  name: string;
+  /** The song's value as text: "♩ 100", "Rock simple". */
+  songValue: string;
+  /** The section plays the song's value now. */
+  usesSong: boolean;
+  onSongDefault: () => void;
+}
+
+const where = (sectionName: string | undefined) =>
+  sectionName ? `Only “${sectionName}”. Other sections keep theirs.` : SONG_WIDE;
+
+const titleFor = (title: string, section: ForSection | undefined) =>
+  section ? `${title} · ${section.name}` : title;
+
+/** "Song default (♩ 100)": on when the section plays the song's value; tap to go back to it. */
+function SongDefaultRow({ section }: { section: ForSection | undefined }) {
+  if (!section) return null;
+  return (
+    <button
+      type="button"
+      className={cx("row", section.usesSong && "on")}
+      aria-pressed={section.usesSong}
+      onClick={section.onSongDefault}
+    >
+      <b>Song default ({section.songValue})</b>
+      <small>Play what the song plays</small>
+    </button>
+  );
+}
+
 const MIN_BPM = Bpm.minValue ?? 40;
 const MAX_BPM = Bpm.maxValue ?? 220;
 const clampBpm = (n: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(n)));
@@ -24,11 +57,17 @@ export function TempoSheet(props: {
   value: number;
   onChange: (bpm: number) => void;
   onClose: () => void;
+  section?: ForSection | undefined;
 }) {
-  const { value, onChange } = props;
+  const { value, onChange, section } = props;
   const step = (d: number) => onChange(clampBpm(value + d));
   return (
-    <Sheet title="Tempo" onClose={props.onClose}>
+    <Sheet title={titleFor("Tempo", section)} onClose={props.onClose}>
+      {section && (
+        <div className="list">
+          <SongDefaultRow section={section} />
+        </div>
+      )}
       <div className="tempo">
         <button type="button" className="icon" aria-label="Slower by 5" onClick={() => step(-5)}>
           −5
@@ -58,7 +97,7 @@ export function TempoSheet(props: {
       <p className="d-sub">
         Beats per minute, {MIN_BPM}–{MAX_BPM}. {NEXT_BAR}
       </p>
-      <Where>{SONG_WIDE}</Where>
+      <Where>{where(section?.name)}</Where>
     </Sheet>
   );
 }
@@ -99,11 +138,15 @@ export function SoundSheet(props: {
   value: DeepReadonly<PatchRef>;
   onPick: (sound: BuiltinPatchRef) => void;
   onClose: () => void;
+  section?: ForSection | undefined;
 }) {
-  const on = (r: BuiltinPatchRef) => props.value.kind === "builtin" && props.value.id === r.id;
+  const { section } = props;
+  const on = (r: BuiltinPatchRef) =>
+    !section?.usesSong && props.value.kind === "builtin" && props.value.id === r.id;
   return (
-    <Sheet title={SOUND_TITLES[props.role]} onClose={props.onClose}>
+    <Sheet title={titleFor(SOUND_TITLES[props.role], section)} onClose={props.onClose}>
       <div className="list" role="group" aria-label={SOUND_TITLES[props.role]}>
+        <SongDefaultRow section={section} />
         {builtinSounds(props.role).map((r) => (
           <button
             key={r.id}
@@ -118,7 +161,7 @@ export function SoundSheet(props: {
         ))}
       </div>
       <p className="d-sub">Sampled sounds load the first time they play. {NEXT_BAR}</p>
-      <Where>{SONG_WIDE}</Where>
+      <Where>{where(section?.name)}</Where>
     </Sheet>
   );
 }
@@ -135,15 +178,16 @@ export interface GroovePickerProps {
   onPart: (part: GroovePart) => void;
   onPick: (groove: Groove) => void;
   onClose: () => void;
+  section?: ForSection | undefined;
 }
 
 /** One tab per part; a grid of every style × variant, the current one marked. */
 export function GroovePicker(props: GroovePickerProps) {
-  const { part, current } = props;
+  const { part, current, section } = props;
   const isOn = (o: GrooveOption) =>
-    o.style.id === current.style.id && o.variant === current.variant;
+    !section?.usesSong && o.style.id === current.style.id && o.variant === current.variant;
   return (
-    <Sheet title="Grooves" onClose={props.onClose}>
+    <Sheet title={titleFor("Grooves", section)} onClose={props.onClose}>
       <div className="d-tabs" role="tablist" aria-label="Part">
         {PART_TABS.map(([p, text]) => (
           <button
@@ -158,6 +202,11 @@ export function GroovePicker(props: GroovePickerProps) {
           </button>
         ))}
       </div>
+      {section && (
+        <div className="list">
+          <SongDefaultRow section={section} />
+        </div>
+      )}
       <div
         className="pgrid"
         role="group"
@@ -196,7 +245,39 @@ export function GroovePicker(props: GroovePickerProps) {
           : "Each drawing is one bar: the line over a major chord, then a minor one."}{" "}
         {NEXT_BAR} Pick while playing to hear it.
       </p>
-      <Where>{SONG_WIDE}</Where>
+      <Where>{where(section?.name)}</Where>
+    </Sheet>
+  );
+}
+
+/** What "+ change" can give a section its own of. */
+export type SectionChange = "tempo" | "chords" | "bass";
+
+const CHANGES: Record<SectionChange, { label: string; hint: string }> = {
+  tempo: { label: "♩ Tempo", hint: "A faster or slower section" },
+  chords: { label: "🎹 Chord sound", hint: "Another sound for the chords" },
+  bass: { label: "🎸 Bass sound", hint: "Another sound for the bass" },
+};
+
+/** A section's "+ change": the settings it doesn't set yet. Picking one opens its sheet. */
+export function SectionChangeSheet(props: {
+  name: string;
+  options: readonly SectionChange[];
+  onPick: (change: SectionChange) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet title={`Change · ${props.name}`} onClose={props.onClose}>
+      <p className="d-sub">Drums and bass grooves are on the card. Pick what else to change.</p>
+      <div className="list" role="group" aria-label="Settings">
+        {props.options.map((c) => (
+          <button key={c} type="button" className="row" onClick={() => props.onPick(c)}>
+            <b>{CHANGES[c].label}</b>
+            <small>{CHANGES[c].hint}</small>
+          </button>
+        ))}
+      </div>
+      <Where>{where(props.name)}</Where>
     </Sheet>
   );
 }

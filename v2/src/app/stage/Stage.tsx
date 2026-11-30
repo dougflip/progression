@@ -155,7 +155,7 @@ export function Stage(props: StageProps) {
   );
 }
 
-function Notice(props: { notice: NoticeView; onDismiss: (() => void) | undefined }) {
+export function Notice(props: { notice: NoticeView; onDismiss: (() => void) | undefined }) {
   const { tone, text, errors } = props.notice;
   return (
     <div

@@ -9,7 +9,7 @@ Background and goals: `version-2.md`.
   - **Backing track**: quick. Edit a small `BackingTrack` recipe (progression, key, tempo, style).
   - **Composer**: detailed. Edit a full `Song` directly.
 - The engine only plays `Song`. A `BackingTrack` is converted to a `Song` by a generator at playback time.
-- "Open in composer" saves the generated `Song` for editing. One-way: nothing syncs back to the recipe.
+- "Open in composer" saves the generated `Song` as a new item, "‹title› (song)", and opens it in the studio. One-way: nothing syncs back to the recipe.
 - Composer can re-run the generator on a single section ("regenerate"), which explicitly overwrites it.
 
 ## Data model
@@ -54,7 +54,13 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
   - The song row, labelled **Song** (sections without their own setting play these): Key, ♩ tempo, "🥁 Drums · Rock simple", "🎸 Bass · Rock simple", 🎵 voicing, 🎹 chord sound, 🎸 bass sound. 🎸 means bass everywhere; the word says groove vs sound. Each opens a sheet; a change is heard from the next bar. The Key chip works while cycling too: it sets the key the cycle starts from (the stage hides its key picker then). Sounds offer the role's built-ins. A song's row has no grooves (its parts are notes, edited in the composer).
   - The groove picker: a tab per part, every style × simple/busy drawn small from the style data (drums: cymbals, snare, kick; bass: its line over a major and a minor chord), the current one marked. Setting a track's groove writes one form: `style` is the drums' style, `bassStyle` only when the bass differs.
 - **Autosave failures** (storage full, storage refused) show an alert banner on the stage and in the studio until a save works again. Text: `saveErrorText`.
-- Still to come (earlier decisions stand until then): sections, chords and the song order in the studio (chunk 4b); "Open in composer" and "New song" opening the new item in the studio.
+  - **Sections** (backing tracks): a card per section in its colour: name, bars, "plays ×2" or "not in the song order", and the chords as tokens (numeral and name in the key shown, a bars badge; the chord sounding now is lit). Under them the grooves ("🥁 Drums · Rock simple song" when inherited, accent outline when the section sets its own), any own ♩ tempo or sound, and "+ change" for the rest. Each opens the song row's sheet for that section, with a "Song default (value)" row that removes the override. A section's groove is per part: `drumsStyle` + `drums` or `bassStyle` + `bass`, never `style`.
+  - ⋯ on a card: Rename, Delete (an inline confirm naming its recordings and how often it plays; the only section can't go). Deleting takes it out of the song order.
+  - **+ Section** adds "Section N" (I IV V I, one bar per chord) at the end of the song order.
+  - **Numeral keypad**: tap a token to select it (a caret marks where + inserts). Degrees with each chord's name in the key (a degree gives its diatonic chord), every quality, ♭ ♯ (toggle), /bass (the next degree is the bass note), 1 / 2 / 4 bars, ⌫. Each press edits at once (heard from the next bar). It docks at the bottom on a phone and is a side panel on wide screens. "⌨ Type instead" swaps the card's tokens for the progression as text.
+  - **Song order**: the arrangement with repeats folded ("Verse ×2"). Tap one for ◀ Earlier, Later ▶, −1 (Remove at one) and +1; an Add row puts any section at the end. Move buttons, no drag.
+  - **Open in composer** at the bottom, with a one-time notice in the studio.
+- **Text that doesn't parse** (every text field): it stays an unsaved draft on its card with the error inline, and the doc keeps the last good value, so playback carries on ("Still playing …"). The same holds for keypad edits that would make a section too long or shorter than its recording.
 
 ## Player UI
 
@@ -69,7 +75,7 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 
 ## Practice
 
-- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key; fourths spell lap keys with flats, fifths with sharps (v1), so Eb in fifths shows as D#.
+- `cycle`: `none | fourths | fifths | custom` (a tagged union; `custom` carries its non-empty key list). Fourths/fifths start from the song key, and the first lap keeps its spelling (Eb stays Eb); later laps are spelled with flats for fourths and sharps for fifths (v1), so Eb in fifths goes Eb, A#, F.
 - `custom` plays its keys as given (absolute keys). The song key is ignored while cycling, so v1's "key must equal `customCycleKeys[0]`" invariant goes away.
 - A cycle lap ends when the arrangement completes (in manual advance, or looping one section: when the section ends); the engine picks the next lap's key at that boundary (just-in-time, no lap bookkeeping).
 - `advance: manual` repeats the current arrangement position until a jump is queued. The UI calls it "When a section ends: Go on (auto) / Repeat it (manual)". A section jump lands when the current pass of the section ends; a chord jump at the next bar.
@@ -192,9 +198,9 @@ Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep
 - Everything autosaves. Rename an item from its ✎ Edit screen (the doc's `title` is the item name); there's no separate rename in the library.
 - **Scratch**: one reusable backing-track item for quick jams. "Keep" (name prefilled with Scratch's title) saves it as a new item (`origin: "created"`), opens it, and resets Scratch to the first starter.
 - **Duplicate** adds "‹title› copy" (not opened). **Delete** confirms inline, naming the recordings; deleting the open item opens Scratch. Scratch can't be deleted.
-- **+ New song**: one empty 4-bar section in C, ♩ 120 (`core/blank.ts`). Opens on the stage; ✎ renames it and sets its song row. Section editing comes with the composer.
+- **+ New song**: one empty 4-bar section in C, ♩ 120 (`core/blank.ts`). Opens in the studio (name it, set its song row). Section editing comes with the composer.
 - **Starters** (v1's built-in presets) load a copy into Scratch, with an inline confirm if Scratch has edits. First run opens Scratch pre-filled, so the app is never empty.
-- "Open in composer" and "New song" create new song items; the source recipe is untouched.
+- "Open in composer" and "New song" create new song items and open them in the studio; the source recipe is untouched.
 - The URL is for sharing only: generated on Share, read on open. It doesn't mirror state while you edit. The `?s=` param is removed from the address at startup, before it's read, so a refresh never adds the item twice (opening the same link twice adds two items).
 - Opening a link adds a new library item (marked "shared with you"); it never overwrites what you were working on.
 - Pasted agent JSON (a doc or an envelope) takes the same path: validate against the schema, add, open (`origin: "imported"`). Takes in a link or import are dropped, with a note. Problems are typed (`storage/share.ts`) and shown with the schema's errors; nothing is lost.

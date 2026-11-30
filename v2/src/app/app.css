@@ -953,6 +953,275 @@ textarea.text {
 }
 
 /* ── wide screens ── */
+
+/* ── STUDIO: sections, keypad, song order ── */
+.chipbtn.ovr {
+  border-color: var(--now);
+  color: var(--now);
+}
+.sec-card {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  padding: 0.8rem;
+  margin-bottom: 0.7rem;
+}
+.sec-card.focus {
+  border-color: var(--c);
+  box-shadow: 0 0 0 1px var(--c);
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sec-head b {
+  font-size: 1.05rem;
+}
+.sec-head .muted {
+  font-size: 0.8rem;
+  flex: 1;
+}
+.sec-head .sec-name {
+  flex: 1;
+  min-width: 0;
+}
+.sec-more {
+  min-width: 44px;
+  padding: 0.2rem 0.6rem;
+}
+.sec-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+.tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.7rem 0 0.6rem;
+}
+.tok-wrap {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+.tok {
+  min-width: 3.4rem;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.tok.w2 {
+  min-width: 7.1rem;
+}
+.tok .n {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+.tok .c {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.tok.sel {
+  border-color: var(--text);
+}
+.tok.playing {
+  background: var(--now);
+  color: var(--now-ink);
+}
+.tok.playing .n {
+  color: var(--now-ink);
+}
+.tok.add {
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--text-3);
+  font-size: 1.3rem;
+}
+.caret {
+  width: 2px;
+  align-self: stretch;
+  background: var(--text);
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.sec-text {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0.6rem;
+}
+.sec-text .text {
+  font-family: ui-monospace, monospace;
+}
+.sec-text .text[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.sec-problem {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  color: var(--danger);
+}
+.sec-problem ul {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}
+.sec-problem .muted {
+  display: block;
+}
+.groove {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.groove .chipbtn {
+  font-size: 0.78rem;
+  padding: 0.3rem 0.65rem;
+}
+.road-edit {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.rc-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.rc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--c) 22%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rc.sel {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.rc small {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.road-edit .arrow {
+  color: var(--text-3);
+}
+.order-tools,
+.order-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.order-add .rc-add {
+  border-color: color-mix(in srgb, var(--c) 55%, transparent);
+}
+.promote {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.9rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.8rem;
+  margin-top: 1.4rem;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.promote button {
+  min-height: 44px;
+  border: 0;
+  background: var(--surface-3);
+  border-radius: 999px;
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Phone: the keypad docks at the bottom while a chord is selected. */
+.kp-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin: 0.8rem -1rem 0;
+}
+.kp-hint {
+  display: none;
+}
+.keypad {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0.7rem 0.9rem;
+}
+.kp-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-2);
+  margin-bottom: 0.45rem;
+}
+.kp-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kp-head .kp-small {
+  min-height: 36px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+}
+.kp-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+.kp-row button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.45rem;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.kp-row button small {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.kp-row button.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.kp-row button.on small {
+  color: var(--bg);
+}
+.kp-row.q button {
+  font-size: 0.8rem;
+}
+
 @media (min-width: 900px) {
   .stage {
     padding: 1.3rem 2.5rem 0;
@@ -1003,6 +1272,34 @@ textarea.text {
   }
   .sheet:has(.pgrid) {
     width: 460px;
+  }
+  /* Laptop: the keypad is a side panel beside the sections. */
+  .st-body:has(.st-sections) {
+    max-width: 1180px;
+  }
+  .st-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 2rem;
+  }
+  .kp-dock {
+    top: 4.5rem;
+    bottom: auto;
+    align-self: start;
+    margin: 0;
+  }
+  .keypad {
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+  }
+  .kp-hint {
+    display: block;
+    margin-top: 3rem;
+    padding: 1rem;
+    border: 1px dashed var(--line);
+    border-radius: 0.8rem;
+    font-size: 0.85rem;
+    color: var(--text-3);
   }
 }
 @keyframes slide-in {
