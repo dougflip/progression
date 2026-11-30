@@ -26,9 +26,9 @@ import {
 } from "../model/schema";
 import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
 import type { DeepReadonly, NonEmpty } from "../model/types";
-import { trackGroove } from "./edit";
+import { orderGroups, trackGroove } from "./edit";
 import { generateSong, ownPartStyle, partStyle, type GroovePart } from "./generate";
-import { formatNumeral } from "./numerals";
+import { formatNumeral, parseProgression } from "./numerals";
 import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
 import { STYLE_LABELS, VARIANT_LABELS, type Styles } from "./styles";
@@ -87,7 +87,10 @@ export function sectionSettings(doc: R<Doc>, sectionId: SectionId): SectionSetti
   };
 }
 
-function backingSettings(bt: R<BackingTrack>, sectionId: SectionId): SectionSettings {
+function backingSettings(
+  bt: R<BackingTrack>,
+  sectionId: SectionId,
+): Extract<SectionSettings, { kind: "backingTrack" }> {
   const s = bt.sections.find((x) => x.id === sectionId);
   if (!s) throw new Error(`no section with id "${sectionId}"`);
   const instrument = (role: Role) =>
@@ -379,4 +382,87 @@ export function nowView(
     }
   }
   return { ...base, next: undefined };
+}
+
+/** One chord of a section card: a token of the progression. Its index is the chord's. */
+export interface TokenView {
+  numeral: string; // "ii7", "IV/I"
+  name: string; // in the key: "Dm7"
+  bars: number;
+  /** It has its own `:bars` (else the section's bars-per-chord). */
+  ownBars: boolean;
+}
+
+/** A backing section as its studio card shows it. */
+export interface SectionCardView {
+  id: SectionId;
+  name: string;
+  bars: number;
+  color: number;
+  progression: string;
+  barsPerChord: number;
+  tokens: TokenView[];
+  /** Entries in the song order (0: it doesn't play). */
+  plays: number;
+  grooves: Record<GroovePart, { text: string; from: Setting<unknown>["from"] }>;
+  tempo: Setting<Bpm>;
+  sounds: Record<"chords" | "bass", Setting<R<PatchRef>>>;
+  takes: number;
+}
+
+/** Every section of a backing track as a card, chord names in `key`. */
+export function sectionCardsView(bt: R<BackingTrack>, key: KeyName): SectionCardView[] {
+  return bt.sections.map((s, i) => {
+    const parsed = parseProgression(s.progression);
+    const chords = parsed.ok ? parsed.chords : [];
+    const st = backingSettings(bt, s.id);
+    const groove = (style: Setting<R<StyleRef>>, variant: Setting<Variant>) => ({
+      text: grooveText(style.value, variant.value),
+      from:
+        style.from === "section" || variant.from === "section"
+          ? ("section" as const)
+          : ("song" as const),
+    });
+    const tokens = chords.map((c) => ({
+      numeral: formatNumeral(c),
+      name: chordName(c, key),
+      bars: c.bars ?? s.barsPerChord,
+      ownBars: c.bars !== undefined,
+    }));
+    return {
+      id: s.id,
+      name: s.name,
+      bars: tokens.reduce((n, t) => n + t.bars, 0),
+      color: i % SECTION_COLORS,
+      progression: s.progression,
+      barsPerChord: s.barsPerChord,
+      tokens,
+      plays: bt.arrangement.filter((id) => id === s.id).length,
+      grooves: {
+        drums: groove(st.drumsStyle, st.drums),
+        bass: groove(st.bassStyle, st.bass),
+      },
+      tempo: st.tempo,
+      sounds: { chords: st.instruments.chords, bass: st.instruments.bass },
+      takes: s.loops?.length ?? 0,
+    };
+  });
+}
+
+/** One entry of the studio's song order: a run of one section, "Verse ×2". */
+export interface OrderGroupView {
+  sectionId: SectionId;
+  name: string;
+  color: number;
+  count: number;
+  /** Arrangement index of its first entry. */
+  start: number;
+}
+
+/** The song order with repeats folded, named and coloured. */
+export function songOrderView(doc: R<Doc>): OrderGroupView[] {
+  return orderGroups(doc.arrangement).map((g) => {
+    const i = doc.sections.findIndex((s) => s.id === g.sectionId);
+    return { ...g, name: doc.sections[i]?.name ?? "?", color: Math.max(0, i) % SECTION_COLORS };
+  });
 }

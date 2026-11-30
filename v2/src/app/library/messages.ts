@@ -60,7 +60,9 @@ export type AppNotice =
   /** The saved library didn't read at startup; its text was kept under `backupKey`. */
   | { kind: "libraryReset"; backupKey: string }
   | { kind: "linkProblem"; problem: IncomingProblem }
-  | { kind: "added"; title: string; origin: "shared" | "imported"; hadTakes: boolean };
+  | { kind: "added"; title: string; origin: "shared" | "imported"; hadTakes: boolean }
+  /** "Open in composer" made `title` from the backing track `from`. */
+  | { kind: "composer"; title: string; from: string };
 
 export interface NoticeView {
   tone: "info" | "error";
@@ -89,6 +91,12 @@ export function noticeView(notice: AppNotice): NoticeView {
         errors: [],
       };
     }
+    case "composer":
+      return {
+        tone: "info",
+        text: `“${notice.title}” is a new song in your library. “${notice.from}” stays as it was; nothing syncs back.`,
+        errors: [],
+      };
     default:
       return assertNever(notice);
   }

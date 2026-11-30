@@ -7,6 +7,7 @@ import { blankSong } from "../core/blank";
 import {
   addItem,
   cleanTitle,
+  composerTitle,
   copyTitle,
   currentItem,
   deleteItem,
@@ -163,6 +164,8 @@ describe("saved items", () => {
   it("titles: copies say so and stay within 80 characters; names are trimmed", () => {
     expect(copyTitle("Blues")).toBe("Blues copy");
     expect(copyTitle("x".repeat(80))).toHaveLength(80);
+    expect(composerTitle("Blues")).toBe("Blues (song)");
+    expect(composerTitle("x".repeat(80))).toHaveLength(80);
     expect(cleanTitle("  My song ")).toBe("My song");
     expect(cleanTitle("   ")).toBeUndefined();
     expect(cleanTitle("y".repeat(100))).toHaveLength(80);

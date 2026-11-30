@@ -7,15 +7,44 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { blankSong } from "../core/blank";
-import { setSound, setTempo, setTrackGroove, setVoicing, trackGroove } from "../core/edit";
-import type { GroovePart } from "../core/generate";
+import {
+  addSection,
+  appendToOrder,
+  deleteSection,
+  moveGroup,
+  renameSection,
+  setArrangement,
+  setGroupCount,
+  setProgression,
+  setSectionGroove,
+  setSectionSound,
+  setSectionTempo,
+  setSound,
+  setTempo,
+  setTrackGroove,
+  setVoicing,
+  trackGroove,
+  type Groove,
+} from "../core/edit";
+import { generateSong, type GroovePart } from "../core/generate";
 import { docTakeIds } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
+import { soundName } from "../core/sounds";
 import { STYLES } from "../core/styles";
 import { clampPosition } from "../core/transport";
-import { grooveOptions, nowView, playerView, songRowView, type ChipView } from "../core/view";
+import {
+  grooveOptions,
+  nowView,
+  playerView,
+  sectionCardsView,
+  sectionSettings,
+  songOrderView,
+  songRowView,
+  type ChipView,
+} from "../core/view";
 import type {
   AppPrefs,
+  BackingTrack,
   Doc,
   ItemId,
   KeyName,
@@ -23,12 +52,14 @@ import type {
   Mix,
   Practice,
   Role,
+  SectionId,
   ShareEnvelope,
 } from "../model/schema";
 import { randomId, type DeepReadonly, type NonEmpty } from "../model/types";
 import {
   addItem,
   cleanTitle,
+  composerTitle,
   copyTitle,
   currentItem,
   deleteItem,
@@ -53,7 +84,7 @@ import {
 } from "../storage/local";
 import { readImport, readLink, SHARE_PARAM, type Incoming } from "../storage/share";
 import { engine, setOpenItem, toSource } from "./appEngine";
-import { copyDocForItem, deleteItemAudio, sweepLoopAudio } from "./appLibrary";
+import { copyDocForItem, deleteItemAudio, deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
 import { LibrarySheet } from "./library/LibrarySheet";
 import { noticeView, saveErrorText, storeErrorText, type AppNotice } from "./library/messages";
 import { BROWSER_SHARE, ShareSheet } from "./library/ShareSheet";
@@ -63,7 +94,17 @@ import { SettingsDrawer, type DrawerTab } from "./stage/SettingsDrawer";
 import { Stage } from "./stage/Stage";
 import { STARTERS } from "./starters";
 import { Studio } from "./studio/Studio";
-import { GroovePicker, SoundSheet, TempoSheet, VoicingSheet } from "./studio/StudioSheets";
+import type { SectionSetting } from "./studio/SectionCard";
+import type { SectionsProps } from "./studio/Studio";
+import {
+  GroovePicker,
+  SectionChangeSheet,
+  SoundSheet,
+  TempoSheet,
+  VoicingSheet,
+  type ForSection,
+  type SectionChange,
+} from "./studio/StudioSheets";
 import { usePlayback } from "./usePlayback";
 import { useWakeLock } from "./useWakeLock";
 
@@ -125,10 +166,13 @@ type Sheet =
   /** `now`: when it opened, for "edited 5 min ago". */
   | { kind: "library"; now: number }
   | { kind: "share" }
-  | { kind: "tempo" }
+  /** `section`: the sheet sets that section's own value, not the song's. */
+  | { kind: "tempo"; section?: SectionId | undefined }
   | { kind: "voicing" }
-  | { kind: "sound"; role: Extract<Role, "chords" | "bass"> }
-  | { kind: "groove"; part: GroovePart };
+  | { kind: "sound"; role: Extract<Role, "chords" | "bass">; section?: SectionId | undefined }
+  | { kind: "groove"; part: GroovePart; section?: SectionId | undefined }
+  /** A section's "+ change": what it can set that it doesn't yet. */
+  | { kind: "change"; section: SectionId };
 
 /** Home (playing) or the studio (creating). Playback carries on across both. */
 type Screen = "stage" | "studio";
@@ -146,6 +190,7 @@ export function App() {
   const [libraryError, setLibraryError] = useState<string>();
   const [screen, setScreen] = useState<Screen>("stage");
   const [saveError, setSaveError] = useState<SaveError>();
+  const [composerError, setComposerError] = useState<string>();
   // The saved practice drops custom keys when another cycle is picked; keep them here.
   const [customKeys, setCustomKeys] = useState<readonly KeyName[]>(() =>
     customKeysOf(currentItem(INITIAL.library).practice),
@@ -314,7 +359,7 @@ export function App() {
           id,
         ),
       );
-      close();
+      go("studio"); // name it and set its song row
     },
     import: (text: string) => {
       const r = readImport(text);
@@ -323,6 +368,99 @@ export function App() {
       close();
       return undefined;
     },
+  };
+
+  // ── The studio's sections (backing tracks) ──────────────────────────────────
+  const bt = item.doc.kind === "backingTrack" ? item.doc : undefined;
+  const row = songRowView(item.doc);
+  const cards = bt ? sectionCardsView(bt, view.key) : [];
+  const cardOf = (id: SectionId | undefined) => cards.find((c) => c.id === id);
+
+  /** "Open in composer": the backing track as a new song item, opened in the studio. */
+  const openComposer = async () => {
+    if (!bt) return;
+    const id = randomId() as ItemId;
+    const song = { ...generateSong(bt, STYLES), title: composerTitle(bt.title) };
+    const copied = await copyDocForItem(song, id);
+    if (!copied.ok)
+      return setComposerError(`Couldn't open in composer. ${storeErrorText(copied.error)}`);
+    setComposerError(undefined);
+    const practice = item.practice;
+    engine.stop();
+    setLibrary((l) =>
+      openItem(addItem(l, { doc: copied.doc, practice, origin: "created" }, id, Date.now()), id),
+    );
+    setCustomKeys(customKeysOf(practice));
+    setNotice({ kind: "composer", title: song.title, from: bt.title });
+    window.scrollTo(0, 0);
+  };
+
+  const onSectionSetting = (section: SectionId, s: SectionSetting) => {
+    switch (s.kind) {
+      case "groove":
+        return setSheet({ kind: "groove", part: s.part, section });
+      case "tempo":
+        return setSheet({ kind: "tempo", section });
+      case "sound":
+        return setSheet({ kind: "sound", role: s.role, section });
+      case "change":
+        return setSheet({ kind: "change", section });
+    }
+  };
+
+  const sections: SectionsProps | undefined = bt && {
+    cards,
+    order: songOrderView(bt),
+    keyName: view.key,
+    sounding:
+      playing && playback.chordIndex !== undefined
+        ? { sectionId: view.section.id, chordIndex: playback.chordIndex }
+        : undefined,
+    onProgression: (id, text) => {
+      const r = setProgression(bt, id, text);
+      if (!r.ok) return r.problem;
+      editDoc(r.doc);
+      return undefined;
+    },
+    onSetting: onSectionSetting,
+    onRename: (id, name) => editDoc(renameSection(bt, id, name)),
+    onDelete: (id) => {
+      const takes = bt.sections.find((s) => s.id === id)?.loops?.map((t) => t.id) ?? [];
+      editDoc(deleteSection(bt, id));
+      deleteTakeAudio(takes);
+    },
+    onAdd: () => editDoc(addSection(bt, randomId() as SectionId)),
+    onMove: (group, dir) => editDoc(setArrangement(bt, moveGroup(bt.arrangement, group, dir))),
+    onCount: (group, n) => editDoc(setArrangement(bt, setGroupCount(bt.arrangement, group, n))),
+    onAppend: (id) => editDoc(setArrangement(bt, appendToOrder(bt.arrangement, id))),
+    onOpenComposer: () => void openComposer(),
+    composerError,
+  };
+
+  /** A section sheet's "Song default" row. */
+  const forSection = (
+    id: SectionId | undefined,
+    songValue: string,
+    usesSong: (c: NonNullable<ReturnType<typeof cardOf>>) => boolean,
+    onSongDefault: (bt: DeepReadonly<BackingTrack>, id: SectionId) => Doc,
+  ): ForSection | undefined => {
+    const card = cardOf(id);
+    if (!card || !bt || !id) return undefined;
+    return {
+      name: card.name,
+      songValue,
+      usesSong: usesSong(card),
+      onSongDefault: () => editDoc(onSongDefault(bt, id)),
+    };
+  };
+  const sectionGroove = (id: SectionId, part: GroovePart): Groove | undefined => {
+    if (!bt) return undefined;
+    const st = sectionSettings(bt, id);
+    if (st.kind !== "backingTrack") return undefined;
+    return {
+      style: (part === "drums" ? st.drumsStyle : st.bassStyle).value,
+      variant: st[part].value,
+    };
   };
 
   return (
@@ -358,7 +496,7 @@ export function App() {
         <Studio
           title={item.doc.title}
           itemKind={item.kind}
-          row={songRowView(item.doc)}
+          row={row}
           now={nowView(
             shown.doc ?? shown.song,
             shown.practice,
@@ -385,6 +523,9 @@ export function App() {
           onGroove={(part) => setSheet({ kind: "groove", part })}
           onVoicing={() => setSheet({ kind: "voicing" })}
           onSound={(role) => setSheet({ kind: "sound", role })}
+          sections={sections}
+          notice={notice && noticeView(notice)}
+          onDismissNotice={() => setNotice(undefined)}
         />
       )}
 
@@ -437,13 +578,26 @@ export function App() {
           onClose={close}
         />
       )}
-      {sheet.kind === "tempo" && (
-        <TempoSheet
-          value={songRowView(item.doc).tempo}
-          onChange={(bpm) => editDoc(setTempo(item.doc, bpm))}
-          onClose={close}
-        />
-      )}
+      {sheet.kind === "tempo" &&
+        (() => {
+          const card = cardOf(sheet.section);
+          const section = forSection(
+            sheet.section,
+            `♩ ${row.tempo}`,
+            (c) => c.tempo.from === "song",
+            (b, id) => setSectionTempo(b, id, undefined),
+          );
+          return (
+            <TempoSheet
+              value={card ? card.tempo.value : row.tempo}
+              onChange={(bpm) =>
+                editDoc(bt && card ? setSectionTempo(bt, card.id, bpm) : setTempo(item.doc, bpm))
+              }
+              onClose={close}
+              section={section}
+            />
+          );
+        })()}
       {sheet.kind === "voicing" && (
         <VoicingSheet
           value={songRowView(item.doc).voicing}
@@ -451,26 +605,80 @@ export function App() {
           onClose={close}
         />
       )}
-      {sheet.kind === "sound" && (
-        <SoundSheet
-          role={sheet.role}
-          value={songRowView(item.doc).sounds[sheet.role]}
-          onPick={(sound) => editDoc(setSound(item.doc, sheet.role, sound))}
-          onClose={close}
-        />
-      )}
-      {sheet.kind === "groove" && item.doc.kind === "backingTrack" && (
-        <GroovePicker
-          part={sheet.part}
-          options={grooveOptions(sheet.part, STYLES)}
-          current={trackGroove(item.doc, sheet.part)}
-          onPart={(part) => setSheet({ kind: "groove", part })}
-          onPick={(g) =>
-            item.doc.kind === "backingTrack" && editDoc(setTrackGroove(item.doc, sheet.part, g))
-          }
-          onClose={close}
-        />
-      )}
+      {sheet.kind === "sound" &&
+        (() => {
+          const { role } = sheet;
+          const card = cardOf(sheet.section);
+          const section = forSection(
+            sheet.section,
+            soundName(row.sounds[role]),
+            (c) => c.sounds[role].from === "song",
+            (b, id) => setSectionSound(b, id, role, undefined),
+          );
+          return (
+            <SoundSheet
+              role={role}
+              value={card ? card.sounds[role].value : row.sounds[role]}
+              onPick={(sound) =>
+                editDoc(
+                  bt && card
+                    ? setSectionSound(bt, card.id, role, sound)
+                    : setSound(item.doc, role, sound),
+                )
+              }
+              onClose={close}
+              section={section}
+            />
+          );
+        })()}
+      {sheet.kind === "groove" &&
+        bt &&
+        (() => {
+          const { part } = sheet;
+          const card = cardOf(sheet.section);
+          const section = forSection(
+            sheet.section,
+            row.kind === "backingTrack" ? row.grooves[part].text : "",
+            (c) => c.grooves[part].from === "song",
+            (b, id) => setSectionGroove(b, id, part, undefined),
+          );
+          return (
+            <GroovePicker
+              part={part}
+              options={grooveOptions(part, STYLES)}
+              current={(card && sectionGroove(card.id, part)) ?? trackGroove(bt, part)}
+              onPart={(p) => setSheet({ kind: "groove", part: p, section: sheet.section })}
+              onPick={(g) =>
+                editDoc(card ? setSectionGroove(bt, card.id, part, g) : setTrackGroove(bt, part, g))
+              }
+              onClose={close}
+              section={section}
+            />
+          );
+        })()}
+      {sheet.kind === "change" &&
+        (() => {
+          const card = cardOf(sheet.section);
+          if (!card) return null;
+          const options: SectionChange[] = [];
+          if (card.tempo.from === "song") options.push("tempo");
+          if (card.sounds.chords.from === "song") options.push("chords");
+          if (card.sounds.bass.from === "song") options.push("bass");
+          return (
+            <SectionChangeSheet
+              name={card.name}
+              options={options}
+              onPick={(c) =>
+                setSheet(
+                  c === "tempo"
+                    ? { kind: "tempo", section: card.id }
+                    : { kind: "sound", role: c, section: card.id },
+                )
+              }
+              onClose={close}
+            />
+          );
+        })()}
       {sheet.kind === "share" && (
         <ShareSheet
           doc={item.doc}

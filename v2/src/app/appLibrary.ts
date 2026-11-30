@@ -44,3 +44,11 @@ export function deleteItemAudio(itemId: ItemId): void {
     if (!r.ok) console.warn("library: couldn't delete recordings", r.error);
   });
 }
+
+/** Deletes recordings the doc no longer names (a section was deleted). Failures are swept later. */
+export function deleteTakeAudio(ids: readonly TakeId[]): void {
+  for (const id of ids)
+    void loopStore.delete(id).then((r) => {
+      if (!r.ok) console.warn("library: couldn't delete a recording", r.error);
+    });
+}

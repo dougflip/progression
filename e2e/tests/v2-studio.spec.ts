@@ -129,3 +129,165 @@ test("v2 studio - tempo: steps change the song tempo shown on the stage", async 
   await mini(page).getByRole("button", { name: "Done" }).click();
   await expect(title(page)).toContainText(`♩ ${start + 4}`);
 });
+
+// ── Chunk 4b: sections, keypad, song order, Open in composer ─────────────────
+
+const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const keypad = (page: Page) => page.getByRole("group", { name: "Chord keypad" });
+const order = (page: Page) => page.getByRole("group", { name: "Song order", exact: true });
+
+test("v2 studio - change a chord with the keypad while playing; the stage shows it", async ({
+  page,
+}) => {
+  await page.goto(V2);
+  await page.getByRole("button", { name: "Play" }).click();
+  await openStudio(page);
+
+  // The 12-bar blues starts on I7 (C7) for 4 bars.
+  await card(page, "A").getByRole("button", { name: "I7 C7, 4 bars" }).click();
+  await expect(keypad(page)).toContainText("A · chord 1 of 7");
+  await keypad(page).getByRole("button", { name: "ii Dm" }).click();
+  await keypad(page).getByRole("button", { name: "m7", exact: true }).click();
+  await expect(card(page, "A").getByRole("button", { name: "ii7 Dm7, 4 bars" })).toBeVisible();
+  expect((await savedDoc(page)).sections).toMatchObject([
+    { progression: "ii7:4 IV7:2 I7:2 V7:1 IV7:1 I7:1 V7:1" },
+  ]);
+
+  await mini(page).getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".tile").first()).toContainText("Dm7");
+  await page.getByRole("button", { name: "Stop" }).click();
+});
+
+test("v2 studio - keypad: add, slash bass, bars, delete", async ({ page }) => {
+  await page.goto(V2);
+  await openStudio(page);
+  const a = card(page, "A");
+  await a.getByRole("button", { name: "V7 G7" }).first().click();
+  await a.getByRole("button", { name: "Add a chord after this one" }).click();
+  await expect(keypad(page)).toContainText("chord 5 of 8");
+  await keypad(page).getByRole("button", { name: "IV F" }).click();
+  await keypad(page).getByRole("button", { name: "Slash bass" }).click();
+  await keypad(page).getByRole("button", { name: "I C" }).click();
+  await keypad(page).getByRole("button", { name: "4 bars" }).click();
+  await expect(a.getByRole("button", { name: "IV/I F/C, 4 bars" })).toBeVisible();
+  expect((await savedDoc(page)).sections).toMatchObject([
+    { progression: "I7:4 IV7:2 I7:2 V7:1 IV/I:4 IV7:1 I7:1 V7:1" },
+  ]);
+  await keypad(page).getByRole("button", { name: "Delete chord" }).click();
+  await expect(a.getByRole("button", { name: /^IV\/I/ })).toHaveCount(0);
+  await keypad(page).getByRole("button", { name: "Close" }).click();
+  await expect(keypad(page)).toHaveCount(0);
+});
+
+test("v2 studio - typed text that doesn't parse stays a draft; the last good one plays", async ({
+  page,
+}) => {
+  await page.goto(V2);
+  await openStudio(page);
+  await card(page, "A").getByRole("button", { name: "I7 C7, 4 bars" }).click();
+  await keypad(page).getByRole("button", { name: "⌨ Type instead" }).click();
+  const field = page.getByRole("textbox", { name: "A progression" });
+  await field.fill("I IV Q");
+  await expect(card(page, "A").getByRole("alert")).toContainText('"Q" is not a chord');
+  await card(page, "A").getByRole("button", { name: "Done" }).click();
+  await expect(field).toHaveValue("I IV Q"); // kept as a draft
+  expect((await savedDoc(page)).sections).toMatchObject([{ progression: /^I7:4/ }]);
+
+  await field.fill("I IV V");
+  await expect(card(page, "A").getByRole("alert")).toHaveCount(0);
+  await card(page, "A").getByRole("button", { name: "Done" }).click();
+  await expect(card(page, "A").getByRole("button", { name: "V G, 2 bars" })).toBeVisible();
+  expect((await savedDoc(page)).sections).toMatchObject([{ progression: "I IV V" }]);
+});
+
+test("v2 studio - add a section and put it in the song order", async ({ page }) => {
+  await page.goto(V2);
+  await openStudio(page);
+  await page.getByRole("button", { name: "+ Section" }).click();
+  await expect(card(page, "Section 2")).toBeVisible();
+  await expect(order(page).getByRole("button")).toHaveText(["A", "Section 2"]);
+
+  // Move it first, play it twice, then add A once more at the end.
+  await order(page).getByRole("button", { name: "Section 2" }).click();
+  await page.getByRole("button", { name: "◀ Earlier" }).click();
+  await page.getByRole("button", { name: "Play it once more" }).click();
+  await page.getByRole("group", { name: "Add to the song order" }).getByText("+ A").click();
+  await expect(order(page).getByRole("button")).toHaveText(["Section 2×2", "A×2"]);
+  const doc = await savedDoc(page);
+  const id = (doc.sections as { id: string; name: string }[])[1]!.id;
+  expect(doc.arrangement).toEqual([id, id, "a", "a"]);
+
+  // The stage's SONG road plays it.
+  await mini(page).getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".s-road")).toContainText("Section 2");
+});
+
+test("v2 studio - a section's own groove, then back to the song's", async ({ page }) => {
+  await page.goto(V2);
+  await openStudio(page);
+  const groove = card(page, "A").getByRole("button", { name: /🥁 Drums ·/ });
+  await expect(groove).toContainText("song");
+  await groove.click();
+  const picker = page.getByRole("dialog", { name: "Grooves · A" });
+  await picker.getByRole("button", { name: "Funk busy" }).click();
+  await picker.getByRole("button", { name: "Close" }).click();
+  await expect(groove).toHaveClass(/ovr/);
+  await expect(groove).toContainText("Funk busy");
+  await expect(songRow(page).getByRole("button", { name: /🥁 Drums ·/ })).not.toContainText(
+    "Funk busy",
+  );
+  expect((await savedDoc(page)).sections).toMatchObject([
+    { drumsStyle: { id: "funk" }, drums: "busy" },
+  ]);
+
+  await groove.click();
+  await picker.getByRole("button", { name: /^Song default/ }).click();
+  await picker.getByRole("button", { name: "Close" }).click();
+  await expect(groove).not.toHaveClass(/ovr/);
+  const [section] = (await savedDoc(page)).sections as Record<string, unknown>[];
+  expect(section!.drumsStyle).toBeUndefined();
+  expect(section!.drums).toBeUndefined();
+});
+
+test("v2 studio - delete a section after a confirm", async ({ page }) => {
+  await page.goto(V2);
+  await openStudio(page);
+  await page.getByRole("button", { name: "+ Section" }).click();
+  await card(page, "Section 2").getByRole("button", { name: "More for Section 2" }).click();
+  await card(page, "Section 2").getByRole("button", { name: "Delete" }).click();
+  const confirm = card(page, "Section 2").getByRole("group", { name: "Confirm delete" });
+  await expect(confirm).toContainText("Delete “Section 2”?");
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(card(page, "Section 2")).toHaveCount(0);
+  await expect(order(page).getByRole("button")).toHaveText(["A"]);
+  // The last section can't go.
+  await card(page, "A").getByRole("button", { name: "More for A" }).click();
+  await expect(card(page, "A").getByRole("button", { name: "Delete" })).toBeDisabled();
+});
+
+test("v2 studio - Open in composer adds a song item and opens it", async ({ page }) => {
+  await page.goto(V2);
+  await openStudio(page);
+  await page.getByRole("button", { name: "Open in composer" }).click();
+  await expect(page.getByText("“12-bar blues (song)” is a new song in your library")).toBeVisible();
+  await expect(mini(page)).toBeVisible(); // still in the studio
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    "12-bar blues (song)",
+  );
+  const doc = await savedDoc(page);
+  expect(doc.kind).toBe("song");
+
+  await mini(page).getByRole("button", { name: "Done" }).click();
+  await title(page).click();
+  await expect(library(page).getByRole("list", { name: "Yours" })).toContainText(
+    "12-bar blues (song)",
+  );
+});
+
+test("v2 studio - + New song opens in the studio", async ({ page }) => {
+  await page.goto(V2);
+  await title(page).click();
+  await library(page).getByRole("button", { name: "+ New song" }).click();
+  await expect(mini(page)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("New song");
+});

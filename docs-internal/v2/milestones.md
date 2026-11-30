@@ -7,7 +7,7 @@ Related: `decisions.md`, `data-model.md`, `v2/src/model/schema.ts`.
 ## Status
 
 - **Done (merged):** 1 Foundation (#55), 2 Pure core (#56), 3 Engine + bench (#57), 4 Engine complete (#59), 5 Sound (#60), 6 Looper (#61), 7 Agent skill (#62; plus the `crunch-v1` patch, #63).
-- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md` (chunks 1–3 done).
+- **In progress:** 8 UI. Broken into chunks, each in its own session: `m8-plan.md` (chunks 1–4 done).
 - Update this section when a milestone merges.
 
 ## Ground rules (every milestone)

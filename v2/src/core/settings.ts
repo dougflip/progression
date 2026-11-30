@@ -48,7 +48,8 @@ export function effectiveSettings(song: R<Song>, sectionId: SectionId): R<Effect
 /**
  * The key of each cycle lap.
  * - none: the song key.
- * - fourths / fifths: 12 keys starting from the song key, spelled with flats for
+ * - fourths / fifths: 12 keys starting from the song key. The first lap keeps the
+ *   song key's own spelling (Eb stays Eb); later laps are spelled with flats for
  *   fourths and sharps for fifths (v1).
  * - custom: the keys as given; the song key is ignored.
  */
@@ -62,9 +63,8 @@ export function lapKeys(song: R<Song>, practice: R<Practice>): NonEmpty<KeyName>
       const step = cycle.kind === "fourths" ? 5 : 7;
       const names = cycle.kind === "fourths" ? FLAT_NAMES : SHARP_NAMES;
       const start = KEY_PC[song.key];
-      return Array.from(
-        { length: 12 },
-        (_, i) => names[mod12(start + i * step)]!,
+      return Array.from({ length: 12 }, (_, i) =>
+        i === 0 ? song.key : names[mod12(start + i * step)]!,
       ) as NonEmpty<KeyName>;
     }
     case "custom":

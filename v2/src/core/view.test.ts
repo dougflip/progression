@@ -10,7 +10,9 @@ import {
   playerView,
   SECTION_COLORS,
   sectionColor,
+  sectionCardsView,
   sectionSettings,
+  songOrderView,
   songRowView,
 } from "./view";
 
@@ -166,7 +168,8 @@ describe("playerView", () => {
   it("names chords in the lap's key while cycling", () => {
     const practice = { ...DEFAULT_PRACTICE, cycle: { kind: "fifths" as const } };
     const v = playerView(bt, practice, { arrIdx: 1, lap: 1, bar: 0 }, ARR, STYLES);
-    expect(v.keys[0]).toBe("D#"); // fifths spell with sharps
+    expect(v.keys[0]).toBe("Eb"); // the first lap keeps the song key's spelling
+    expect(v.keys[2]).toBe("F"); // later laps: fifths spell with sharps (keys[1] is A#)
     expect(v).toMatchObject({ key: "A#", lap: 1 });
     expect(v.chips[0]!.name).toBe("Gm");
   });
@@ -288,5 +291,50 @@ describe("the studio", () => {
       );
       expect(sectionJump.next).toBe("Eb");
     });
+  });
+});
+
+describe("section cards and the song order", () => {
+  it("a card per section: tokens named in the key, bars, overrides marked", () => {
+    const [verse, chorus] = sectionCardsView(bt, "Eb");
+    expect(verse).toMatchObject({
+      id: "a",
+      name: "Verse",
+      bars: 5,
+      color: 0,
+      plays: 2,
+      takes: 0,
+      tokens: [
+        { numeral: "I", name: "Eb", bars: 2, ownBars: false },
+        { numeral: "bVII7", name: "Db7", bars: 1, ownBars: true },
+        { numeral: "IV/I", name: "Ab/Eb", bars: 2, ownBars: true },
+      ],
+      grooves: {
+        drums: { text: "Pop simple", from: "song" },
+        bass: { text: "Pop simple", from: "song" },
+      },
+      tempo: { value: 100, from: "song" },
+      sounds: { chords: { from: "song" }, bass: { from: "song" } },
+    });
+    expect(chorus).toMatchObject({
+      color: 1,
+      plays: 1,
+      grooves: {
+        drums: { text: "Pop simple", from: "song" },
+        bass: { text: "Pop busy", from: "section" },
+      },
+      tempo: { value: 120, from: "section" },
+    });
+    // Names follow the key asked for (the lap's key while cycling).
+    expect(sectionCardsView(bt, "A")[1]!.tokens[0]!.name).toBe("F#m");
+  });
+
+  it("the song order folds repeats, with names and colours", () => {
+    const doc = BackingTrack.parse({ ...bt, arrangement: ["a", "a", "b", "a"] });
+    expect(songOrderView(doc)).toEqual([
+      { sectionId: "a", name: "Verse", color: 0, count: 2, start: 0 },
+      { sectionId: "b", name: "Chorus", color: 1, count: 1, start: 2 },
+      { sectionId: "a", name: "Verse", color: 0, count: 1, start: 3 },
+    ]);
   });
 });

@@ -16,9 +16,9 @@ The chunk that builds each area confirms these with the user, then rewrites `dec
 
 - **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
 - **No action bar on every screen.** The stage's dock (chunk 2) and the studio's mini player (chunk 4a) are built.
-- **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. Built (chunks 2 and 4a); section overrides on the cards come in 4b.
+- **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. Built (chunks 2 and 4a); section overrides on the cards in 4b.
 - **Grooves split into a drum part and a bass part**, each picked from presets. Built in 4a (`drumsStyle` / `bassStyle`, `style` stays the default for both); in `decisions.md`.
-- **Chord entry by numeral keypad**, which shows each chord's name in the current key. (Chunk 4.)
+- **Chord entry by numeral keypad**, which shows each chord's name in the current key. Built in 4b; in `decisions.md`.
 
 ## How a chunk session works
 
@@ -73,7 +73,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 1   | Mockup sync                                    | done        |
 | 2   | Skeleton + the stage                           | done        |
 | 3   | Library, links, import, Share                  | done        |
-| 4   | Studio: backing-track editing                  | 4a done     |
+| 4   | Studio: backing-track editing                  | done        |
 | 5   | Loops                                          | not started |
 | 6   | Composer (may split: overview, section editor) | not started |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
@@ -218,7 +218,16 @@ The studio from `a-stage.html` (create state; the presets picker) for backing tr
 - **Groove picker** (a sheet): one tab per part, a grid of every style × variant with its pattern drawn small (from the real `STYLES` data, through a view function), and the current pick marked. Picking while playing lands at the next bar, which is "hear while picking" for free.
 - **Must-do: autosave failures are visible.** `App.tsx` ignores `saveLibrary`'s result today. Show a banner when saving fails (storage full is the likely case) and clear it once a save succeeds. A typed error goes through one text function. This matters before chunk 5: audio is saved before the doc, and a doc that never saved loses its takes at the next startup sweep.
 
-**4b: sections**
+**4b result (done).** Built:
+
+- Core: `core/progression.ts` (token edits: `replaceToken`, `insertToken`, `deleteToken`, `setTokenBars`, `formatToken`; the keypad: `keypadPress`, `keypadView`, `applyKeypad`). `core/edit.ts`: `setProgression` (typed `ProgressionProblem`: unreadable, too long, shorter than a take, invalid), `renameSection`, `addSection`, `deleteSection`, `setSectionGroove` (per-part fields only; an old `style` is expanded first), `setSectionTempo`, `setSectionSound`, and the song order as groups (`orderGroups`, `moveGroup`, `setGroupCount`, `appendToOrder`, `setArrangement`). `core/view.ts`: `sectionCardsView`, `songOrderView`. `lapKeys`: the first lap keeps the song key's spelling (no goldens changed: no fixture cycles from a flat key).
+- UI: `studio/SectionCard.tsx` (tokens or text draft, overrides, ⋯ rename/delete with inline confirm), `Keypad.tsx`, `SongOrder.tsx`, `messages.ts` (`progressionProblemText`). `StudioSheets.tsx`: the tempo, sound and groove sheets take an optional section (`ForSection`: title "Tempo · Chorus", a "Song default (value)" row, "Only “Chorus”"), plus `SectionChangeSheet` for "+ change". `storage/library.ts`: `composerTitle`. `appLibrary.ts`: `deleteTakeAudio` (a deleted section's recordings).
+- New items open in the studio: + New song, and Open in composer (with a one-time notice, `AppNotice` kind `composer`, shown in the studio and on the stage).
+- Decided with the user: unparsable text stays an unsaved draft on the card with the error inline while the last good progression plays (the rule for every text field); + Section appends to the song order; Open in composer names the song "‹title› (song)".
+- Keypad rules (mine; tune on the phone): a degree gives its diatonic chord and keeps the chord's bars; ♭ ♯ toggle; /bass makes the next degree the bass (♭ ♯ then change the bass), /bass again goes back, /bass on a chord with a bass removes it; a quality returns to the root; bars equal to the section's bars-per-chord aren't stored. + inserts the I after the selected chord (or at the end). The quality row shows all 13 qualities (two rows).
+- Deviations: grooves on cards keep the part word ("🥁 Drums · Rock simple") rather than the sketch's bare "🥁 Rock simple", so 🎸 stays unambiguous; on laptop the side panel says "Tap a chord…" when nothing is selected. The song order doesn't light the playing entry (the stage's road does).
+
+**4b brief as written**
 
 Know from 4a:
 
@@ -261,6 +270,8 @@ Know from 4a:
 
 Brief written after chunk 4. Known scope: the Loops tab in the ⚙ drawer (`a-stage.html`: d-loops), plus how the stage shows takes and "loops are off while cycling". The bench's `app/player/Looper.tsx` has the states, errors and texts.
 
+From 4b: `SectionCardView.takes` counts a section's takes (cards don't show it yet; the ⋯ menu is a natural place for "Loops for this section"). Deleting a section deletes its takes' audio (`deleteTakeAudio`), and `setProgression` refuses to make a section shorter than a take.
+
 ### 6. Composer
 
 Brief written after chunk 5. Direction A's studio "section" view (grid, tools, inspector) is the starting point. It must cover 10 drum lanes, any meter, every bass pitch kind, Regenerate, instruments and section settings. Expect to split it into two PRs.
@@ -283,4 +294,9 @@ Add questions found during a chunk here, with the chunk number.
 - (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
 - (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Decide after using it on a phone. (chunk 7)
+- (4b) A section's bars-per-chord (1/2/4) has no control; the keypad sets each chord's bars and "type instead" can write `:bars`. Add it to the card's ⋯ menu if it's missed. (chunk 7)
+- (4b) On a phone the docked keypad (about 250 px) can cover the selected token near the bottom of the page; scroll it into view if that's a problem. (chunk 7)
+- (4b) Keypad edits that fail (too long, shorter than a recording) show the problem on the card, not in the keypad. (chunk 7)
+- (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (chunk 7)
+- (4b) Deleting a section with recordings deletes their audio too (no undo). Chunk 5 makes recordings real; check the confirm wording then. (chunk 5)
 - (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
