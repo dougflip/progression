@@ -46,7 +46,8 @@ describe("LoopsTab", () => {
     expect(h).toMatch(/<button type="button" class="rec">● Record over Verse<\/button>/);
     expect(h).toContain("records one pass from bar 1. Pause or stop cancels.");
     expect(h).toContain("No takes on Verse yet.");
-    expect(h).toContain('aria-label="Loop offset"');
+    expect(h).toContain('min="-200" max="500" step="5" aria-label="Loop offset"');
+    expect(h).toContain("It applies to every take, including ones already recorded.");
     expect(h).toContain("50 ms");
     expect(h).toContain("Silence while recording");
     expect(h).toContain("Recordings stay on this device. Shared links don&#x27;t include them.");

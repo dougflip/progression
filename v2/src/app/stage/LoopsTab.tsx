@@ -42,7 +42,11 @@ export interface LoopsTabProps {
   onSilence: (on: boolean) => void;
 }
 
-/** The offset slider's range (ms); v1 found about 50 on a laptop and 350 on a phone. */
+/**
+ * The offset slider's range (ms); v1 found about 50 on a laptop and 350 on a phone.
+ * Below 0 pads silence at the front, so a take that sounds early plays later.
+ */
+export const OFFSET_MIN_MS = -200;
 export const OFFSET_MAX_MS = 500;
 
 export function LoopsTab(props: LoopsTabProps) {
@@ -88,7 +92,7 @@ export function LoopsTab(props: LoopsTabProps) {
         </span>
         <input
           type="range"
-          min={0}
+          min={OFFSET_MIN_MS}
           max={OFFSET_MAX_MS}
           step={5}
           value={props.offsetMs}
@@ -98,7 +102,8 @@ export function LoopsTab(props: LoopsTabProps) {
         <span className="muted tnum">{props.offsetMs} ms</span>
       </div>
       <p className="d-sub">
-        Move it until your takes land on the beat. Takes are re-trimmed; nothing is re-recorded.
+        Slide until your takes land on the beat. It applies to every take, including ones already
+        recorded.
       </p>
       <Switch
         label="Silence while recording"
