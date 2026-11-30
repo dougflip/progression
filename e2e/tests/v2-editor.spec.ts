@@ -58,7 +58,7 @@ test("v2 editor - new song: add a section, draw a chord, a kick and a bass note,
   await expect(page.getByRole("group", { name: "Chord keypad" })).toBeVisible();
   await page.getByRole("button", { name: "kick at bar 1", exact: true }).click();
   await page.getByRole("button", { name: "Draw a bass note at bar 1", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Bass note" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Bass note", exact: true })).toBeVisible();
 
   const s = await section(page, "Section 2");
   expect(s.chords).toHaveLength(1);
