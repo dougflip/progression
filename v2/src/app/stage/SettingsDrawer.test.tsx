@@ -28,17 +28,35 @@ function html(over: Partial<SettingsDrawerProps>) {
     onLevels: noop,
     prefs: DEFAULT_PREFS,
     onPrefs: noop,
+    loops: {
+      section: { name: "Verse", next: false },
+      state: { kind: "idle" },
+      bar: { now: 1, of: 4 },
+      availability: { kind: "available" },
+      error: undefined,
+      takes: [],
+      offsetMs: 0,
+      silenceWhileRecording: false,
+      saveError: undefined,
+      onRecord: noop,
+      onCancel: noop,
+      onTake: noop,
+      onDelete: noop,
+      onOffset: noop,
+      onSilence: noop,
+    },
     ...over,
   };
   return renderToStaticMarkup(<SettingsDrawer {...p} />);
 }
 
 describe("SettingsDrawer", () => {
-  it("is a dialog with Close and three tabs, the open one selected", () => {
+  it("is a dialog with Close and four tabs, the open one selected", () => {
     const out = html({ tab: "mix" });
     expect(out).toContain('role="dialog" aria-label="Settings"');
     expect(out).toContain(">Close<");
-    expect(out.match(/role="tab"/g)).toHaveLength(3);
+    expect(out.match(/role="tab"/g)).toHaveLength(4);
+    expect(out).toContain(">🎙 Loops<");
     expect(out).toMatch(/aria-selected="true"[^>]*>🎚 Mix/);
   });
 
@@ -87,5 +105,14 @@ describe("SettingsDrawer", () => {
     expect(out).toMatch(/role="switch" aria-checked="true"/);
     for (const credit of SOUND_CREDITS) expect(out).toContain(credit);
     expect(out).toContain("this device only");
+    // The loop offset and silence live in the Loops tab only.
+    expect(out).not.toContain("Loop offset");
+    expect(out).not.toContain("Silence while recording");
+  });
+
+  it("loops: the Loops tab for the section on stage", () => {
+    const out = html({ tab: "loops" });
+    expect(out).toMatch(/aria-selected="true"[^>]*>🎙 Loops/);
+    expect(out).toContain("● Record over Verse");
   });
 });

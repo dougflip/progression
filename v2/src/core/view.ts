@@ -20,14 +20,23 @@ import {
   type Role,
   type SectionId,
   type Song,
+  type TakeId,
   type StyleRef,
   type Swing,
   type Voicing,
 } from "../model/schema";
-import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
+import type {
+  EngineSource,
+  Jump,
+  LoopProblem,
+  PlayScope,
+  Position,
+  Transport,
+} from "../model/runtime";
 import type { DeepReadonly, NonEmpty } from "../model/types";
 import { orderGroups, trackGroove } from "./edit";
 import { generateSong, ownPartStyle, partStyle, type GroovePart } from "./generate";
+import { sectionTakes, takeWarnings, type TakeWarning } from "./looper";
 import { formatNumeral, parseProgression } from "./numerals";
 import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
@@ -140,6 +149,8 @@ export interface PlayerView {
     name: string;
     bars: number;
     color: number;
+    /** The section has a take that isn't muted (it plays unless a cycle is on). */
+    loops: boolean;
   }[];
   arrIdx: number | undefined;
   section: { id: SectionId; name: string; bars: number; bar: number; color: number };
@@ -190,7 +201,14 @@ export function playerView(
     lap: at.lap % keys.length,
     arrangement: song.arrangement.map((id, arrIdx) => {
       const s = findSection(song, id);
-      return { arrIdx, sectionId: id, name: s.name, bars: s.bars, color: sectionColor(song, id) };
+      return {
+        arrIdx,
+        sectionId: id,
+        name: s.name,
+        bars: s.bars,
+        color: sectionColor(song, id),
+        loops: s.loops.some((t) => !t.muted),
+      };
     }),
     arrIdx: scope.kind === "arrangement" ? at.arrIdx : undefined,
     section: {
@@ -465,4 +483,33 @@ export function songOrderView(doc: R<Doc>): OrderGroupView[] {
     const i = doc.sections.findIndex((s) => s.id === g.sectionId);
     return { ...g, name: doc.sections[i]?.name ?? "?", color: Math.max(0, i) % SECTION_COLORS };
   });
+}
+
+/** One take in the ⚙ Loops tab: its settings, what changed since it was recorded, and a load problem. */
+export interface TakeRowView {
+  id: TakeId;
+  name: string;
+  bars: number;
+  gain: number;
+  muted: boolean;
+  warnings: TakeWarning[];
+  /** Reported by the engine this play session: the take is silent. */
+  problem: LoopProblem | undefined;
+}
+
+/** The takes of one section of the open item, for the Loops tab. */
+export function takeRowsView(
+  source: R<EngineSource>,
+  sectionId: SectionId,
+  problems: ReadonlyMap<string, LoopProblem>,
+): TakeRowView[] {
+  return sectionTakes(source.doc ?? source.song, sectionId).map((t) => ({
+    id: t.id,
+    name: t.name,
+    bars: t.bars,
+    gain: t.gain,
+    muted: t.muted === true,
+    warnings: takeWarnings(t, source, sectionId),
+    problem: problems.get(t.id),
+  }));
 }

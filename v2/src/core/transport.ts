@@ -89,3 +89,35 @@ export function changeScope(
       : Math.max(0, song.arrangement.indexOf(from.sectionId));
   return clampPosition(song, { ...at, arrIdx }, to);
 }
+
+/** How to put a section on stage: queue a jump to it, loop it, cancel a queued jump, or nothing. */
+export type ShowSection =
+  | { kind: "none" }
+  /** It's on stage, but another section is queued: cancel that. */
+  | { kind: "cancelJump" }
+  | { kind: "jump"; arrIdx: number }
+  | { kind: "loop" };
+
+/**
+ * Putting `sectionId` on stage (a studio card's 🎙). While looping a section, loop this
+ * one instead. Otherwise stay if it's the current entry, else jump to its first entry
+ * in the arrangement; a section that isn't in the arrangement is looped.
+ */
+export function showSection(
+  song: DeepReadonly<Song>,
+  transport: Transport,
+  sectionId: string,
+): ShowSection {
+  const { scope } = transport;
+  if (scope.kind === "section") {
+    return scope.sectionId === sectionId ? { kind: "none" } : { kind: "loop" };
+  }
+  const at = transport.status === "stopped" ? (transport.cue ?? { arrIdx: 0 }) : transport.at;
+  if (song.arrangement[at.arrIdx] === sectionId) {
+    return transport.status === "playing" && transport.jump
+      ? { kind: "cancelJump" }
+      : { kind: "none" };
+  }
+  const arrIdx = song.arrangement.indexOf(sectionId as Song["arrangement"][number]);
+  return arrIdx < 0 ? { kind: "loop" } : { kind: "jump", arrIdx };
+}

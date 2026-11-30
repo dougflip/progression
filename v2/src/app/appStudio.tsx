@@ -79,6 +79,8 @@ export function useStudioSections(args: {
   sounding: SectionsProps["sounding"];
   editDoc: (doc: R<Doc>) => void;
   openSheet: (sheet: StudioSheet) => void;
+  /** Opens a section's loops (the stage on it, the ⚙ Loops tab). */
+  onLoops: (id: SectionId) => void;
   /** Open in composer made `doc` (its audio copied for `id`): add it and open it. */
   onComposed: (doc: R<Doc>, id: ItemId, from: string) => void;
 }): StudioWiring {
@@ -109,6 +111,8 @@ export function useStudioSections(args: {
         return openSheet({ kind: "sound", role: s.role, section });
       case "change":
         return openSheet({ kind: "change", section });
+      case "loops":
+        return args.onLoops(section);
     }
   };
 

@@ -7,11 +7,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { blankSong } from "../core/blank";
-import { docTakeIds } from "../core/looper";
+import { docTakeIds, recordAvailability, updateTake } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
 import { STYLES } from "../core/styles";
-import { clampPosition } from "../core/transport";
-import { nowView, playerView, type ChipView } from "../core/view";
+import { clampPosition, showSection } from "../core/transport";
+import { nowView, playerView, takeRowsView, type ChipView } from "../core/view";
 import type {
   AppPrefs,
   Doc,
@@ -20,11 +20,13 @@ import type {
   LibraryStore,
   Mix,
   Practice,
+  SectionId,
   ShareEnvelope,
 } from "../model/schema";
 import { randomId, type DeepReadonly, type NonEmpty } from "../model/types";
 import {
   addItem,
+  addRecordedTake,
   cleanTitle,
   copyTitle,
   currentItem,
@@ -50,17 +52,22 @@ import {
 } from "../storage/local";
 import { readImport, readLink, SHARE_PARAM, type Incoming } from "../storage/share";
 import { engine, setOpenItem, toSource } from "./appEngine";
-import { copyDocForItem, deleteItemAudio, sweepLoopAudio } from "./appLibrary";
+import { copyDocForItem, deleteItemAudio, deleteTakeAudio, sweepLoopAudio } from "./appLibrary";
+import { browserCanRecord, looper, record, setLooperItem, setLooperPrefs } from "./appLooper";
 import { StudioSheets, useStudioSections, type StudioSheet } from "./appStudio";
 import { LibrarySheet } from "./library/LibrarySheet";
 import { noticeView, saveErrorText, storeErrorText, type AppNotice } from "./library/messages";
 import { BROWSER_SHARE, ShareSheet } from "./library/ShareSheet";
-import { cuedChips, shownPosition } from "./player/derive";
+import type { LoopsAvailability } from "./loopsText";
+import { cuedChips, loopsSection, shownPosition } from "./player/derive";
 import { KeySheet } from "./stage/Pickers";
 import { SettingsDrawer, type DrawerTab } from "./stage/SettingsDrawer";
-import { Stage } from "./stage/Stage";
+import type { LoopsTabProps } from "./stage/LoopsTab";
+import { Stage, type StageRecording } from "./stage/Stage";
 import { STARTERS } from "./starters";
 import { Studio } from "./studio/Studio";
+import { deleteTake } from "./takeActions";
+import { useLooper } from "./useLooper";
 import { usePlayback } from "./usePlayback";
 import { useWakeLock } from "./useWakeLock";
 
@@ -110,6 +117,8 @@ let incomingLink: Promise<Incoming> | undefined =
   LINK_PARAM === undefined ? undefined : readLink(LINK_PARAM);
 engine.setLevels(INITIAL.mix.levels);
 setOpenItem(currentItem(INITIAL.library).doc, currentItem(INITIAL.library).practice);
+setLooperItem(INITIAL.library.currentItemId);
+setLooperPrefs(INITIAL.prefs);
 sweepLoopAudio(INITIAL.library);
 
 /** The app's address (…/progression/v2/), where links open. */
@@ -146,11 +155,24 @@ export function App() {
   );
   const playback = usePlayback(engine);
   const { transport } = playback;
+  const looperView = useLooper(looper);
 
   const item = currentItem(library);
   const open = toSource(item.doc, item.practice);
   // The engine plays the open item from its next bar (mutes: at once).
   useLayoutEffect(() => void setOpenItem(item.doc, item.practice), [item.doc, item.practice]);
+  useLayoutEffect(() => setLooperItem(item.id), [item.id]);
+  useEffect(() => setLooperPrefs(prefs), [prefs]);
+
+  // A recorded take joins the item that was open when recording was armed. Its audio
+  // is already saved.
+  useEffect(
+    () =>
+      looper.subscribe((e) => {
+        if (e.type === "recorded") setLibrary((l) => addRecordedTake(l, e, Date.now()));
+      }),
+    [],
+  );
 
   // Autosave. A failure shows a banner until a save works again. Storage is the
   // external system here, and its answer is only known after writing.
@@ -253,7 +275,10 @@ export function App() {
       close();
     },
     starter: (starter: Starter) => {
+      const scratch = scratchItem(library);
       switchTo(loadStarter(library, starter, Date.now()));
+      // Scratch's recordings went with its doc.
+      if (docTakeIds(scratch.doc).length > 0) deleteItemAudio(scratch.id);
       close();
     },
     keep: async (text: string) => {
@@ -267,6 +292,8 @@ export function App() {
       if (copied.doc.kind !== "backingTrack") throw new Error("Scratch holds a backing track");
       const kept = copied.doc;
       setLibraryError(undefined);
+      // A take still being recorded belongs to Scratch, which is reset: drop it.
+      looper.cancel();
       // The kept item opens. If Scratch was playing, the same music carries on.
       if (library.currentItemId !== scratch.id) engine.stop();
       setLibrary((l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()));
@@ -319,6 +346,70 @@ export function App() {
     },
   };
 
+  // ── Loops ───────────────────────────────────────────────────────────────────
+  /** The ⚙ Loops tab, with `section` (a studio card's) put on stage first. */
+  const showLoops = (section?: SectionId) => {
+    if (section) {
+      const how = showSection(open.song, transport, section);
+      switch (how.kind) {
+        case "jump":
+          engine.queueJump({ kind: "section", arrIdx: how.arrIdx });
+          break;
+        case "loop":
+          engine.setScope({ kind: "section", sectionId: section });
+          break;
+        case "cancelJump":
+          engine.queueJump(undefined);
+          break;
+        case "none":
+          break;
+      }
+    }
+    go("stage");
+    setTab("loops");
+    setSheet({ kind: "settings" });
+  };
+
+  const loopsAt = loopsSection(item.doc, transport, view);
+  const availability: LoopsAvailability = browserCanRecord()
+    ? recordAvailability(open)
+    : { kind: "unavailable", reason: "unsupported" };
+  const loops: LoopsTabProps = {
+    section: { name: loopsAt.name, next: loopsAt.next },
+    state: looperView.state,
+    bar: { now: view.section.bar + 1, of: view.section.bars },
+    availability,
+    error: looperView.error,
+    takes: takeRowsView(open, loopsAt.id, playback.loopProblems),
+    offsetMs: prefs.loopOffsetMs,
+    silenceWhileRecording: prefs.silenceWhileRecording,
+    saveError: saveText,
+    onRecord: () => void record(loopsAt.id),
+    onCancel: () => looper.cancel(),
+    onTake: (id, change) => editDoc(updateTake(item.doc, loopsAt.id, id, change)),
+    onDelete: (id) =>
+      deleteTake(item.doc, loopsAt.id, id, {
+        editDoc,
+        deleteAudio: deleteTakeAudio,
+        forget: (t) => engine.forgetTake(t),
+      }),
+    onOffset: (loopOffsetMs) => setPrefs((p) => ({ ...p, loopOffsetMs })),
+    onSilence: (silenceWhileRecording) => setPrefs((p) => ({ ...p, silenceWhileRecording })),
+  };
+  const stageRecording = ((): StageRecording | undefined => {
+    const st = looperView.state;
+    switch (st.kind) {
+      case "idle":
+        return undefined;
+      case "arming":
+        return { kind: "arming" };
+      case "recording":
+        return { kind: "recording", bar: view.section.bar + 1, of: view.section.bars };
+      case "saving":
+        return { kind: "saving" };
+    }
+  })();
+
   // ── The studio ──────────────────────────────────────────────────────────────
   const studio = useStudioSections({
     doc: item.doc,
@@ -329,6 +420,7 @@ export function App() {
         : undefined,
     editDoc,
     openSheet: setSheet,
+    onLoops: (id) => showLoops(id),
     onComposed: (doc, id, from) => {
       const practice = item.practice;
       engine.stop();
@@ -369,6 +461,9 @@ export function App() {
           saveError={saveText}
           notice={notice && noticeView(notice)}
           onDismissNotice={() => setNotice(undefined)}
+          recording={stageRecording}
+          onLoops={() => showLoops()}
+          onUnloop={() => engine.setScope({ kind: "arrangement" })}
         />
       ) : (
         <Studio
@@ -426,6 +521,7 @@ export function App() {
           }}
           prefs={prefs}
           onPrefs={setPrefs}
+          loops={loops}
         />
       )}
       {sheet.kind === "key" && (

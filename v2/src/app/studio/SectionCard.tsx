@@ -2,7 +2,8 @@
  * One backing section in the studio: its name, bars and colour, its chords as tokens
  * (or the progression as text, with a draft that doesn't parse), and what it plays
  * differently from the song (grooves, tempo, sounds; overrides in the accent
- * outline). The ⋯ menu renames or deletes it. Taps are callbacks.
+ * outline). "🎙 2" counts its takes. The ⋯ menu renames or deletes it, or opens its
+ * loops. Taps are callbacks.
  */
 
 import { useState, type CSSProperties } from "react";
@@ -11,13 +12,16 @@ import { soundName } from "../../core/sounds";
 import type { SectionCardView } from "../../core/view";
 import type { Role } from "../../model/schema";
 import { cx } from "../ui/controls";
+import { NameField } from "../ui/NameField";
 
 /** A section setting to open: one of its chips, or "+ change". */
 export type SectionSetting =
   | { kind: "groove"; part: GroovePart }
   | { kind: "tempo" }
   | { kind: "sound"; role: Extract<Role, "chords" | "bass"> }
-  | { kind: "change" };
+  | { kind: "change" }
+  /** Its loops: the stage on this section, the ⚙ Loops tab open. */
+  | { kind: "loops" };
 
 export interface SectionCardProps {
   card: SectionCardView;
@@ -63,6 +67,7 @@ export function SectionCard(props: SectionCardProps) {
       <div className="sec-head">
         {menu === "rename" ? (
           <NameField
+            label="Section name"
             name={card.name}
             onDone={(name) => {
               if (name !== undefined) props.onRename(name);
@@ -93,6 +98,16 @@ export function SectionCard(props: SectionCardProps) {
         <div className="sec-menu">
           <button type="button" className="chipbtn" onClick={() => setMenu("rename")}>
             Rename
+          </button>
+          <button
+            type="button"
+            className="chipbtn"
+            onClick={() => {
+              setMenu("closed");
+              props.onSetting({ kind: "loops" });
+            }}
+          >
+            🎙 Loops
           </button>
           <button
             type="button"
@@ -233,6 +248,16 @@ export function SectionCard(props: SectionCardProps) {
             🎸 {soundName(card.sounds.bass.value)}
           </button>
         )}
+        {card.takes > 0 && (
+          <button
+            type="button"
+            className="chipbtn"
+            aria-label={`Loops: ${card.takes} ${card.takes === 1 ? "take" : "takes"}`}
+            onClick={() => props.onSetting({ kind: "loops" })}
+          >
+            🎙 {card.takes}
+          </button>
+        )}
         {unset && (
           <button
             type="button"
@@ -257,28 +282,4 @@ function deleteText(card: SectionCardView): string {
       ? ""
       : ` and its ${card.takes === 1 ? "recording" : `${card.takes} recordings`}`;
   return `Delete “${card.name}”${takes}?${plays}`;
-}
-
-/** The section's name, renamed in place. Blank puts the old name back. */
-function NameField(props: { name: string; onDone: (name: string | undefined) => void }) {
-  const [text, setText] = useState(props.name);
-  return (
-    <input
-      className="text sec-name"
-      aria-label="Section name"
-      maxLength={40}
-      // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by tapping Rename
-      autoFocus
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => props.onDone(text.trim() && text !== props.name ? text : undefined)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          setText(props.name);
-          props.onDone(undefined);
-        }
-      }}
-    />
-  );
 }

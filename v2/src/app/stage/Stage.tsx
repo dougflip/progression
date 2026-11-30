@@ -1,7 +1,8 @@
 /**
  * The stage (direction A's play view): what's playing, big. The title, the key,
- * the section's chord tiles, the beat, the SONG road, the KEY strip while cycling,
- * and the dock (⚙, ■, ▶/❚❚, ↗). It renders view data and engine state; every tap is
+ * the section's chord tiles, the beat, the SONG road (🎙 on sections with takes), the
+ * KEY strip while cycling, and the dock (⚙, ■, ▶/❚❚, ↗). While the looper is armed or
+ * recording a marker says so; while looping one section a chip leads back to the song. It renders view data and engine state; every tap is
  * a callback, so the app decides what it does.
  */
 
@@ -44,7 +45,18 @@ export interface StageProps {
   /** A one-time message (a shared link opened, an import, a reset library). */
   notice?: NoticeView | undefined;
   onDismissNotice?: () => void;
+  /** The looper, while it's armed or recording (shown with the drawer closed). */
+  recording?: StageRecording | undefined;
+  /** Opens the ⚙ Loops tab (the recording marker). */
+  onLoops?: () => void;
+  /** Looping one section (after recording): leave the loop and play the song. */
+  onUnloop?: () => void;
 }
+
+export type StageRecording =
+  | { kind: "arming" }
+  | { kind: "recording"; bar: number; of: number }
+  | { kind: "saving" };
 
 export function Stage(props: StageProps) {
   const { view, transport, loading, error } = props;
@@ -65,6 +77,11 @@ export function Stage(props: StageProps) {
           <Meta settings={view.settings} />
         </button>
         <span className="sp" />
+        {props.recording && (
+          <button type="button" className="rec-mark" role="status" onClick={props.onLoops}>
+            {recordingText(props.recording)}
+          </button>
+        )}
         <button
           type="button"
           className="icon"
@@ -92,9 +109,14 @@ export function Stage(props: StageProps) {
       )}
 
       <div className="s-main">
-        <p className="status" role="status">
-          {status && <span className="status-chip">{status}</span>}
-        </p>
+        <div className="status">
+          <span role="status">{status && <span className="status-chip">{status}</span>}</span>
+          {view.arrIdx === undefined && !props.recording && props.onUnloop && (
+            <button type="button" className="chipbtn loop-chip" onClick={props.onUnloop}>
+              🔁 Looping {view.section.name} · Back to the song
+            </button>
+          )}
+        </div>
         <KeyRow {...props} />
         <Tiles {...props} />
         <div className="s-beats" aria-hidden>
@@ -113,7 +135,7 @@ export function Stage(props: StageProps) {
             type="button"
             className={cx("icon", props.cycle.kind !== "none" && "lit")}
             aria-label="Settings"
-            title="Settings: practice, mix, app"
+            title="Settings: practice, mix, loops, app"
             onClick={props.onSettings}
           >
             ⚙
@@ -177,6 +199,17 @@ export function Notice(props: { notice: NoticeView; onDismiss: (() => void) | un
       )}
     </div>
   );
+}
+
+function recordingText(r: StageRecording): string {
+  switch (r.kind) {
+    case "arming":
+      return "● Recording starts at bar 1";
+    case "recording":
+      return `● Recording · bar ${r.bar} of ${r.of}`;
+    case "saving":
+      return "● Saving the take…";
+  }
 }
 
 function statusText(transport: Transport, loading: boolean): string | undefined {
@@ -291,7 +324,7 @@ function Tiles({ view, transport, activeChord, cued, onChip }: StageProps) {
   );
 }
 
-function Road({ view, transport, beat, onSection }: StageProps) {
+function Road({ view, transport, beat, cycle, onSection }: StageProps) {
   // Nothing to choose between with one entry, or while looping one section.
   const ref = useKeepInView(view.arrIdx);
   if (view.arrIdx === undefined || view.arrangement.length < 2) return null;
@@ -311,7 +344,7 @@ function Road({ view, transport, beat, onSection }: StageProps) {
             type="button"
             style={{ flexGrow: e.bars }}
             className={cx(showing && e.arrIdx === view.arrIdx && "cur", e.arrIdx === queued && "q")}
-            aria-label={`${e.name}, ${e.bars} bars`}
+            aria-label={`${e.name}, ${e.bars} bars${e.loops ? ", with loops" : ""}`}
             aria-current={(showing && e.arrIdx === view.arrIdx) || undefined}
             title="Play this section next"
             onClick={() => onSection(e.arrIdx)}
@@ -321,7 +354,17 @@ function Road({ view, transport, beat, onSection }: StageProps) {
               style={{ width: `${fill[i]! * 100}%`, background: `var(--sec-${e.color})` }}
             />
             <span className="swatch" style={{ background: `var(--sec-${e.color})` }} />
-            <span className="lbl">{e.name}</span>
+            <span className="lbl">
+              {e.loops && (
+                <span
+                  className={cx("mic", cycle.kind !== "none" && "off")}
+                  title={cycle.kind !== "none" ? "Loops are off while cycling keys" : "Has loops"}
+                >
+                  🎙
+                </span>
+              )}
+              {e.name}
+            </span>
           </button>
         ))}
       </div>

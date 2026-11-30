@@ -1,7 +1,8 @@
 /**
  * The ⚙ drawer: everything you adjust while playing, in tabs. Practice (cycle,
- * custom keys, what happens when a section ends), Mix (mutes and levels) and App
- * (device preferences). The Loops tab joins in chunk 5.
+ * custom keys, what happens when a section ends), Mix (mutes and levels), Loops
+ * (recording over the section on stage, its takes, the device's timing) and App
+ * (device preferences).
  */
 
 import { toggleKey, withCycle, type CycleKind } from "../../core/practice";
@@ -11,12 +12,14 @@ import { SOUND_CREDITS } from "../../model/sampleSets";
 import type { AppPrefs, Channel, KeyName, Mix, MixChannel, Practice } from "../../model/schema";
 import type { DeepReadonly, NonEmpty } from "../../model/types";
 import { Seg, Sheet, Switch, Where } from "../ui/controls";
+import { LoopsTab, type LoopsTabProps } from "./LoopsTab";
 
-export type DrawerTab = "practice" | "mix" | "app";
+export type DrawerTab = "practice" | "mix" | "loops" | "app";
 
 const TABS: readonly (readonly [DrawerTab, string])[] = [
   ["practice", "🔁 Practice"],
   ["mix", "🎚 Mix"],
+  ["loops", "🎙 Loops"],
   ["app", "⚙ App"],
 ];
 
@@ -37,6 +40,7 @@ export interface SettingsDrawerProps {
   onLevels: (levels: Mix["levels"]) => void;
   prefs: AppPrefs;
   onPrefs: (prefs: AppPrefs) => void;
+  loops: LoopsTabProps;
 }
 
 export function SettingsDrawer(props: SettingsDrawerProps) {
@@ -59,6 +63,7 @@ export function SettingsDrawer(props: SettingsDrawerProps) {
       <div role="tabpanel">
         {props.tab === "practice" && <PracticeTab {...props} />}
         {props.tab === "mix" && <MixTab {...props} />}
+        {props.tab === "loops" && <LoopsTab {...props.loops} />}
         {props.tab === "app" && <AppTab {...props} />}
       </div>
     </Sheet>

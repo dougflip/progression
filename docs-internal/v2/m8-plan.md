@@ -14,7 +14,7 @@ The user checks back with a coordinator session between chunks to keep the piece
 
 The chunk that builds each area confirms these with the user, then rewrites `decisions.md` to match:
 
-- **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunk 2 (Practice, Mix, App) and in `decisions.md`; the Loops tab replaces the Loops sheet in chunk 5.
+- **"While you play" controls** live in one ⚙ drawer with tabs. Built in chunks 2 (Practice, Mix, App) and 5 (Loops); in `decisions.md`.
 - **No action bar on every screen.** The stage's dock (chunk 2) and the studio's mini player (chunk 4a) are built.
 - **Song-level settings move to the studio** (the row under the title), and the stage shows only tempo and style in the title meta. Built (chunks 2 and 4a); section overrides on the cards in 4b.
 - **Grooves split into a drum part and a bass part**, each picked from presets. Built in 4a (`drumsStyle` / `bassStyle`, `style` stays the default for both); in `decisions.md`.
@@ -74,7 +74,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 2   | Skeleton + the stage                           | done        |
 | 3   | Library, links, import, Share                  | done        |
 | 4   | Studio: backing-track editing                  | done        |
-| 5   | Loops                                          | brief ready |
+| 5   | Loops                                          | done        |
 | 6   | Composer (may split: overview, section editor) | not started |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
 
@@ -266,7 +266,23 @@ Know from 4a:
 
 **Out of scope:** editing songs (the composer, chunk 6) and the Loops UI (chunk 5).
 
-### 5. Loops
+### 5. Loops (done)
+
+**Result.** Recording works in the app. Built:
+
+- First commit: `App.tsx` slimmed (no behaviour change): the studio's section props, Open in composer and the song-row / section sheets moved to `app/appStudio.tsx`.
+- Device: `AppPrefs.silenceWhileRecording` (old prefs read it as off); the bench uses the app's `AppPrefs` (`LooperPrefs` is gone). `app/appLooper.ts`: the app's looper, its open item, its prefs (offset applied at startup and on change), persistent storage asked at the first recording.
+- Engine (small, no features): `makeLooper` takes `itemId` as a getter read at arming; `recorded` carries `itemId`; the take is named against the doc as its pass started (it used to read the source at save time, which could be another item).
+- Core: `takeRowsView`, `arrangement[].loops` (`core/view.ts`); `showSection` (`core/transport.ts`); `addRecordedTake` (`storage/library.ts`); `loopsSection` (`player/derive.ts`); `deleteTake` order (`app/takeActions.ts`).
+- UI: `stage/LoopsTab.tsx` (the ⚙ 🎙 Loops tab), `app/loopsText.ts` (texts, shared with the bench), `ui/NameField.tsx` (moved from the section card; take names use it). Stage: the recording marker, 🎙 on road entries, the loop chip. Studio cards: "🎙 2" and ⋯ → 🎙 Loops.
+- Closed: (3) the starter-replace confirm names Scratch's recordings, and replacing Scratch deletes their audio; (4b) the section-delete confirm already reads "Delete “Verse” and its 2 recordings? It comes out of the song order (once)."; (2) one loop offset per device.
+- Decided here (mine; tune on the phone): the tab records over the queued section when one is queued ("Chorus · next on stage"), else the one on stage; the recording marker sits in the title row so the key row doesn't move; Keep cancels a recording under way (Scratch is reset); the offset slider is 0–500 ms in 5 ms steps.
+- Deviation: **"🔁 Looping Verse · Back to the song"** on the stage's status line. Recording leaves the section looping (for overdubs), and nothing else in the app leaves a loop. Hidden while armed or recording.
+- e2e (`e2e/tests/v2-loops.spec.ts`) uses Chromium's fake mic (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`, set per spec): record a take on a short section reached from its card, reload, delete; another item opened while armed adds nothing; off while cycling; offset and silence survive a reload.
+
+**Chunk 6 must know:** the Loops tab is the only recording UI. A section editor that wants loops calls the app's `showLoops(sectionId)` path (`showSection`), or adds a "loop this section" toggle that uses `engine.setScope` (the stage's loop chip leaves it).
+
+The brief as written:
 
 Recording in the app: the ⚙ drawer's 🎙 Loops tab (`a-stage.html`: d-loops), takes on the stage and the studio cards, and the device settings. One PR. The engine, the looper state machine, the loop store and the take edits are built and tested (M6). This chunk wires them into the app; it adds no engine features.
 
@@ -386,3 +402,6 @@ Add questions found during a chunk here, with the chunk number.
 - (4b) On a phone the docked keypad (about 250 px) can cover the selected token near the bottom of the page; scroll it into view if that's a problem. (chunk 7)
 - (4b) Keypad edits that fail (too long, shorter than a recording) show the problem on the card, not in the keypad. (chunk 7)
 - (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (chunk 7)
+- (5) The studio's mini player doesn't show that the looper is recording; only the stage does. Add it if recording from a card feels blind. (chunk 6)
+- (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (chunk 7)
+- (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (chunk 7)

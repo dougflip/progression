@@ -5,7 +5,15 @@ import { STYLES } from "../../core/styles";
 import { playerView } from "../../core/view";
 import type { Transport } from "../../model/runtime";
 import { BackingTrack } from "../../model/schema";
-import { cuedChips, positionText, roadFill, shownPosition, tileSpan, TOP } from "./derive";
+import {
+  cuedChips,
+  loopsSection,
+  positionText,
+  roadFill,
+  shownPosition,
+  tileSpan,
+  TOP,
+} from "./derive";
 
 const doc = BackingTrack.parse(otherside.doc);
 const ARR = { kind: "arrangement" } as const;
@@ -89,5 +97,44 @@ describe("tileSpan", () => {
     expect(v.chips.map((c) => tileSpan(c, v.barLength))).toEqual([1, 1, 1, 1, 1, 1, 1, 2]);
     expect(tileSpan({ ...v.chips[0]!, duration: v.barLength * 8 }, v.barLength)).toBe(4);
     expect(tileSpan({ ...v.chips[0]!, duration: v.barLength / 2 }, v.barLength)).toBe(1);
+  });
+});
+
+describe("loopsSection", () => {
+  const verse = playerView(doc, DEFAULT_PRACTICE, TOP, ARR, STYLES);
+  const playing = (jump?: Extract<Transport, { status: "playing" }>["jump"]): Transport => ({
+    status: "playing",
+    scope: ARR,
+    at: TOP,
+    ...(jump && { jump }),
+  });
+
+  it("is the section on stage", () => {
+    expect(loopsSection(doc, playing(), verse)).toEqual({
+      id: "verse",
+      name: "Verse",
+      next: false,
+    });
+  });
+
+  it("is a queued section, marked next", () => {
+    expect(loopsSection(doc, playing({ kind: "section", arrIdx: 2 }), verse)).toEqual({
+      id: "chorus",
+      name: "Chorus",
+      next: true,
+    });
+    // A chord jump doesn't change the section.
+    expect(
+      loopsSection(doc, playing({ kind: "chord", arrIdx: 2, bar: 0, chordIndex: 0 }), verse).id,
+    ).toBe("verse");
+  });
+
+  it("falls back to the first section if the shown one is gone", () => {
+    const fewer = {
+      ...doc,
+      sections: doc.sections.slice(1),
+      arrangement: ["chorus"],
+    } as unknown as typeof doc;
+    expect(loopsSection(fewer, playing(), verse).id).toBe("chorus");
   });
 });

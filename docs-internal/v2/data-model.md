@@ -30,7 +30,7 @@ Schema: `v2/src/model/schema.ts` (Zod 4; persisted types are inferred from it). 
 
 Mixer levels and mutes bypass the loop: `setLevels` / `setMutes` change channel gains instantly.
 
-**Recording a take.** `makeLooper` (engine/looper.ts): arm → the engine loops the section → at its bar 1 (`bar` event, with its context `start`) one pass is recorded (`takeShape`) → the audio is saved (`LoopStore.put`, a `LoopAudio` with `bar1Ms` and `takeMs`) → a `recorded` event carries the `LoopTake`, which the app adds with `addTake`. Failures are `RecordError`s; nothing is added.
+**Recording a take.** `makeLooper` (engine/looper.ts): arm → the engine loops the section → at its bar 1 (`bar` event, with its context `start`) one pass is recorded (`takeShape`) → the audio is saved (`LoopStore.put`, a `LoopAudio` with `bar1Ms` and `takeMs`) → a `recorded` event carries the `LoopTake` and the item that was open when it was armed (`itemId`); the app adds it to that item (`addRecordedTake` → `addTake`), open or not. Failures are `RecordError`s; nothing is added. The app's looper lives beside its engine (`app/appLooper.ts`); deleting a take goes doc first, then audio, then `engine.forgetTake` (`app/takeActions.ts`).
 
 **Playing takes.** `scheduleBar` lists the takes sounding in each bar (`barInTake`; none while a cycle is on). The engine reads each from a `TakeLibrary` (`unloaded | loading | ready | missing | failed`): the store's audio, decoded once and aligned with the device's offset (`alignTake`). A pass starts at the take's bar 1 (or mid-take on a fresh start) and stops at the next bar if the take stops being scheduled.
 
@@ -88,40 +88,43 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 
 ## Screen → data trace
 
-| UI                                | Fields                                                                                                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Stage: title, meta, key, tiles    | `playerView(...)`: `title`, `settings` (`from: "section"` → accent), `key`, `chips`; key tap → `doc.key`                            |
-| Stage: sounding tile / bar / beat | engine events: `chord` (`chordIndex`), `bar`, `beat`; bar dots = `chip.bars`, `meter`                                               |
-| Tile cue (dashed)                 | `Transport.jump` (`kind: "chord"`) or `Transport.cue` / paused `at` → every chord in that bar                                       |
-| SONG road                         | `arrangement[]` (`bars` → width, `color` → `sectionColor`); current = `arrIdx`; dashed = `Transport.jump` (section)                 |
-| KEY strip                         | `lapKeys(...)` (`keys`, `lap`); dashed = `Transport.keyJump`                                                                        |
-| Dock ■ / ▶ / ❚❚, status line      | `Transport.status`, `at` / `cue`; "Loading sounds…" = `loadingSounds` event until the next `transport` event                        |
-| ⚙ Practice                        | `Practice.cycle` (custom keys inside it), `Practice.advance`                                                                        |
-| ⚙ Mix                             | mute buttons → `Practice.mutes`; sliders → `Mix.levels`; sound names = `soundName(settings.instruments[role])`                      |
-| ⚙ App                             | `AppPrefs.theme`, `AppPrefs.keepAwake`; `SOUND_CREDITS`                                                                             |
-| Library: starters                 | starters (the `starter-*` fixtures) → Scratch (`loadStarter`); confirm when Scratch is `edited`                                     |
-| Song-level settings (studio)      | backing: `BackingTrack.style/drumsStyle/bassStyle/drums/bass/voicing/tempo/instruments`; song: `Song.defaults.tempo/swing/voicing`  |
-| Studio: mini player               | `nowView(...)`: sounding chord (engine `chord` event), section, bar, next chord                                                     |
-| Studio: title                     | `doc.title` (Scratch: Keep → new item)                                                                                              |
-| Studio: song row                  | `songRowView(doc)`; edits `setTempo`, `setVoicing`, `setSound`, `setTrackGroove` (`core/edit.ts`)                                   |
-| Groove picker                     | `grooveOptions(part, STYLES)`; current = `trackGroove(doc, part)`                                                                   |
-| Autosave banner                   | `saveLibrary` → `SaveError` → `saveErrorText`                                                                                       |
-| Studio: section cards             | `sectionCardsView(bt, key)`; edits `setProgression`, `renameSection`, `addSection`, `deleteSection`, `setSectionGroove/Tempo/Sound` |
-| Studio: keypad                    | `keypadView`, `keypadPress`, token edits (`core/progression.ts`) → `setProgression`; drafts and selection are UI state, not saved   |
-| Studio: song order                | `songOrderView(doc)` (`orderGroups`); edits `moveGroup`, `setGroupCount`, `appendToOrder` → `setArrangement`                        |
-| Open in composer                  | `generateSong` → `composerTitle` → `copyDocForItem` → new item (`origin: "created"`)                                                |
-| Song overview: cards              | `Section.name/bars/chords`, `overrides`, `loops.length`                                                                             |
-| Instruments sheet                 | `Song.instruments` (`PatchRef`s), `Song.patches`                                                                                    |
-| Section editor: chord lane        | `Section.chords[]` (ticks, snapped to 24)                                                                                           |
-| Section editor: drum lanes        | `Section.drums[instrument]` (ticks, snapped to 12)                                                                                  |
-| Section editor: bass lane         | `Section.parts.bass[]` (`pitch.kind = "chordTone"`)                                                                                 |
-| Section editor: loops             | `Section.loops[]`; audio = `LoopAudio` by take id                                                                                   |
-| Section editor: regenerate        | `Section.seed`                                                                                                                      |
-| Section editor: looping           | `Transport.scope` (`kind: "section"`)                                                                                               |
-| Section settings                  | `Section.overrides`                                                                                                                 |
-| Library (title ▾)                 | `savedItems(...)`; name = `doc.title`; badges = `doc.kind`, `origin`, `practice.cycle`; Delete names `docTakeIds`                   |
-| Scratch "replace?" confirm        | `LibraryItem.state` (`kind: "scratch"`)                                                                                             |
-| Share sheet (↗)                   | `shareEnvelope(...)`; toggle includes `practice` (default: `!isDefaultPractice`), summary = `practiceSummary`                       |
+| UI                                | Fields                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stage: title, meta, key, tiles    | `playerView(...)`: `title`, `settings` (`from: "section"` → accent), `key`, `chips`; key tap → `doc.key`                                                                          |
+| Stage: sounding tile / bar / beat | engine events: `chord` (`chordIndex`), `bar`, `beat`; bar dots = `chip.bars`, `meter`                                                                                             |
+| Tile cue (dashed)                 | `Transport.jump` (`kind: "chord"`) or `Transport.cue` / paused `at` → every chord in that bar                                                                                     |
+| SONG road                         | `arrangement[]` (`bars` → width, `color` → `sectionColor`); current = `arrIdx`; dashed = `Transport.jump` (section)                                                               |
+| KEY strip                         | `lapKeys(...)` (`keys`, `lap`); dashed = `Transport.keyJump`                                                                                                                      |
+| Dock ■ / ▶ / ❚❚, status line      | `Transport.status`, `at` / `cue`; "Loading sounds…" = `loadingSounds` event until the next `transport` event                                                                      |
+| ⚙ Practice                        | `Practice.cycle` (custom keys inside it), `Practice.advance`                                                                                                                      |
+| ⚙ Mix                             | mute buttons → `Practice.mutes`; sliders → `Mix.levels`; sound names = `soundName(settings.instruments[role])`                                                                    |
+| ⚙ Loops                           | `loopsSection` (shown or queued section); `takeRowsView(source, id, loopProblems)`; looper state; `AppPrefs.loopOffsetMs/silenceWhileRecording`; edits `updateTake`, `deleteTake` |
+| Stage: 🎙 on the road, marker      | `arrangement[].loops` (an unmuted take); looper state + `section.bar`                                                                                                             |
+| Studio card 🎙 → Loops             | `SectionCardView.takes`; `showSection(song, transport, id)` → jump, loop, cancel the queued jump, or nothing                                                                      |
+| ⚙ App                             | `AppPrefs.theme`, `AppPrefs.keepAwake`; `SOUND_CREDITS`                                                                                                                           |
+| Library: starters                 | starters (the `starter-*` fixtures) → Scratch (`loadStarter`); confirm when Scratch is `edited`                                                                                   |
+| Song-level settings (studio)      | backing: `BackingTrack.style/drumsStyle/bassStyle/drums/bass/voicing/tempo/instruments`; song: `Song.defaults.tempo/swing/voicing`                                                |
+| Studio: mini player               | `nowView(...)`: sounding chord (engine `chord` event), section, bar, next chord                                                                                                   |
+| Studio: title                     | `doc.title` (Scratch: Keep → new item)                                                                                                                                            |
+| Studio: song row                  | `songRowView(doc)`; edits `setTempo`, `setVoicing`, `setSound`, `setTrackGroove` (`core/edit.ts`)                                                                                 |
+| Groove picker                     | `grooveOptions(part, STYLES)`; current = `trackGroove(doc, part)`                                                                                                                 |
+| Autosave banner                   | `saveLibrary` → `SaveError` → `saveErrorText`                                                                                                                                     |
+| Studio: section cards             | `sectionCardsView(bt, key)`; edits `setProgression`, `renameSection`, `addSection`, `deleteSection`, `setSectionGroove/Tempo/Sound`                                               |
+| Studio: keypad                    | `keypadView`, `keypadPress`, token edits (`core/progression.ts`) → `setProgression`; drafts and selection are UI state, not saved                                                 |
+| Studio: song order                | `songOrderView(doc)` (`orderGroups`); edits `moveGroup`, `setGroupCount`, `appendToOrder` → `setArrangement`                                                                      |
+| Open in composer                  | `generateSong` → `composerTitle` → `copyDocForItem` → new item (`origin: "created"`)                                                                                              |
+| Song overview: cards              | `Section.name/bars/chords`, `overrides`, `loops.length`                                                                                                                           |
+| Instruments sheet                 | `Song.instruments` (`PatchRef`s), `Song.patches`                                                                                                                                  |
+| Section editor: chord lane        | `Section.chords[]` (ticks, snapped to 24)                                                                                                                                         |
+| Section editor: drum lanes        | `Section.drums[instrument]` (ticks, snapped to 12)                                                                                                                                |
+| Section editor: bass lane         | `Section.parts.bass[]` (`pitch.kind = "chordTone"`)                                                                                                                               |
+| Section editor: loops             | `Section.loops[]`; audio = `LoopAudio` by take id                                                                                                                                 |
+| Section editor: regenerate        | `Section.seed`                                                                                                                                                                    |
+| Section editor: looping           | `Transport.scope` (`kind: "section"`)                                                                                                                                             |
+| Section settings                  | `Section.overrides`                                                                                                                                                               |
+| Library (title ▾)                 | `savedItems(...)`; name = `doc.title`; badges = `doc.kind`, `origin`, `practice.cycle`; Delete names `docTakeIds`                                                                 |
+| Scratch "replace?" confirm        | `LibraryItem.state` (`kind: "scratch"`)                                                                                                                                           |
+| Share sheet (↗)                   | `shareEnvelope(...)`; toggle includes `practice` (default: `!isDefaultPractice`), summary = `practiceSummary`                                                                     |
 
 ## Choices made in the model
 
@@ -139,7 +142,7 @@ Field-level ranges are in `schema.ts`. Objects are strict (unknown keys are reje
 - **Optional = inherit.** No `null`s, so an override is simply a field that's present.
 - **Chord qualities are v1's full set** (13). Keys keep their spelling (`F#` vs `Gb`). No `mode` field: `i`, `♭III`, `♭VI` cover minor tunes.
 - **`ppq` is in the song** even though it's always 48, so an agent reading the JSON knows the unit.
-- **Storage is versioned** (`LibraryStore.version`, `AppPrefs.version`) separately from docs, so local formats can migrate.
+- **Storage is versioned** (`LibraryStore.version`, `AppPrefs.version`) separately from docs, so local formats can migrate. A new `AppPrefs` field needs no version bump: `loadPrefs` falls back field by field, so prefs saved before `silenceWhileRecording` read it as off.
 
 ## Deferred (don't guess; defined in the named milestone)
 

@@ -7,8 +7,8 @@
 import { useState } from "react";
 import type { RecordAvailability, TakeWarning } from "../../core/looper";
 import type { LooperState, RecordError } from "../../engine/looper";
-import { storeErrorText } from "../../engine/takes";
 import type { LoopProblem } from "../../model/runtime";
+import { problemText, recordErrorText, unavailableText, warningText } from "../loopsText";
 import type { LoopTake, TakeId } from "../../model/schema";
 import { assertNever, type DeepReadonly } from "../../model/types";
 
@@ -73,7 +73,7 @@ export function LooperPanel(props: {
       )}
       {props.error && (
         <p className="error-banner" role="alert">
-          Recording failed: {recordErrorText(props.error)}
+          Recording failed. {recordErrorText(props.error)}
         </p>
       )}
       {props.takes.length === 0 ? (
@@ -183,62 +183,4 @@ function TakeItem(props: {
       ))}
     </li>
   );
-}
-
-export function unavailableText(
-  reason: Extract<RecordAvailability, { kind: "unavailable" }>["reason"],
-) {
-  switch (reason) {
-    case "cycle":
-      return "Loops are off while a key cycle is on (a take is in one key).";
-    default:
-      return assertNever(reason);
-  }
-}
-
-export function recordErrorText(error: RecordError): string {
-  switch (error.kind) {
-    case "unavailable":
-      return unavailableText(error.reason);
-    case "busy":
-      return "a recording is already under way.";
-    case "micDenied":
-      return "microphone access was denied. Allow it in the browser's site settings.";
-    case "noMic":
-      return "no microphone found.";
-    case "notSupported":
-      return "this browser can't record audio.";
-    case "micFailed":
-      return `the microphone failed (${error.message}).`;
-    case "emptyRecording":
-      return "the browser recorded no audio.";
-    case "saveFailed":
-      return `couldn't save the take: ${storeErrorText(error.error)}.`;
-    default:
-      return assertNever(error);
-  }
-}
-
-export function problemText(problem: LoopProblem): string {
-  switch (problem.kind) {
-    case "missing":
-      return "No audio on this device (recorded elsewhere, or site data was cleared).";
-    case "failed":
-      return `Couldn't load: ${problem.error}`;
-    default:
-      return assertNever(problem);
-  }
-}
-
-export function warningText(w: TakeWarning): string {
-  switch (w.kind) {
-    case "keyChanged":
-      return `Recorded in ${w.recorded}; the song is now in ${w.now}.`;
-    case "tempoChanged":
-      return `Recorded at ${w.recorded} bpm; now ${w.now} (the take isn't stretched).`;
-    case "meterChanged":
-      return `Recorded in ${w.recorded}; now ${w.now}.`;
-    default:
-      return assertNever(w);
-  }
 }
