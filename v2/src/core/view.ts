@@ -23,7 +23,7 @@ import {
 } from "../model/schema";
 import type { PlayScope, Position } from "../model/runtime";
 import type { DeepReadonly, NonEmpty } from "../model/types";
-import { generateSong } from "./generate";
+import { generateSong, ownPartStyle, partStyle } from "./generate";
 import { formatNumeral } from "./numerals";
 import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
@@ -45,7 +45,9 @@ const setting = <T>(override: T | undefined, base: T): Setting<T> =>
 export type SectionSettings =
   | {
       kind: "backingTrack";
-      style: Setting<R<StyleRef>>;
+      /** Each part's style (`partStyle`): a section override if the section sets one. */
+      drumsStyle: Setting<R<StyleRef>>;
+      bassStyle: Setting<R<StyleRef>>;
       drums: Setting<Variant>;
       bass: Setting<Variant>;
       tempo: Setting<Bpm>;
@@ -90,7 +92,8 @@ function backingSettings(bt: R<BackingTrack>, sectionId: SectionId): SectionSett
     );
   return {
     kind: "backingTrack",
-    style: setting(s.style, bt.style),
+    drumsStyle: setting(ownPartStyle(s, "drums"), partStyle(bt, undefined, "drums")),
+    bassStyle: setting(ownPartStyle(s, "bass"), partStyle(bt, undefined, "bass")),
     drums: setting(s.drums, bt.drums),
     bass: setting(s.bass, bt.bass),
     tempo: setting(s.tempo, bt.tempo),

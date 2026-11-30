@@ -1,0 +1,18 @@
+# backing-split-grooves: player view at the start of each arrangement entry
+
+Split grooves (backingTrack) · keys A
+arrangement: 0:Verse 1:Bridge 2:Outro
+
+[arr 0] Verse · lap 0 key A · 2 bars of 192 ticks
+  settings: drumsStyle=rock bassStyle=funk drums=simple bass=busy tempo=104 voicing=voice-lead instruments(chords=pad-v1 bass=bass-v1 drums=kit-v1)
+  chip #0 i        Am        bars 0
+  chip #1 iv       Dm        bars 1
+
+[arr 1] Bridge · lap 0 key A · 2 bars of 192 ticks
+  settings: drumsStyle=rock bassStyle=ballad • drums=simple bass=simple • tempo=104 voicing=voice-lead instruments(chords=pad-v1 bass=bass-v1 drums=kit-v1)
+  chip #0 bVI      F         bars 0
+  chip #1 bVII     G         bars 1
+
+[arr 2] Outro · lap 0 key A · 1 bars of 192 ticks
+  settings: drumsStyle=shuffle • bassStyle=shuffle • drums=simple bass=busy tempo=104 voicing=voice-lead instruments(chords=pad-v1 bass=bass-v1 drums=kit-v1)
+  chip #0 i        Am        bars 0

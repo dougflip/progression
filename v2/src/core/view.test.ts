@@ -30,7 +30,8 @@ describe("sectionSettings", () => {
   it("backing track: marks section overrides, everything else comes from the recipe", () => {
     expect(sectionSettings(bt, id("b"))).toEqual({
       kind: "backingTrack",
-      style: { value: { kind: "builtin", id: "pop" }, from: "song" },
+      drumsStyle: { value: { kind: "builtin", id: "pop" }, from: "song" },
+      bassStyle: { value: { kind: "builtin", id: "pop" }, from: "song" },
       drums: { value: "simple", from: "song" },
       bass: { value: "busy", from: "section" },
       tempo: { value: 120, from: "section" },
@@ -41,6 +42,25 @@ describe("sectionSettings", () => {
         drums: { value: { kind: "builtin", id: "kit-v1" }, from: "song" },
       },
     });
+  });
+
+  it("backing track: each part's style resolves on its own, section before track", () => {
+    const split = BackingTrack.parse({
+      ...bt,
+      bassStyle: { kind: "builtin", id: "funk" },
+      sections: [
+        { ...bt.sections[0], style: { kind: "builtin", id: "rock" } },
+        { ...bt.sections[1], drumsStyle: { kind: "builtin", id: "ballad" } },
+      ],
+    });
+    const a = sectionSettings(split, id("a"));
+    const b = sectionSettings(split, id("b"));
+    if (a.kind !== "backingTrack" || b.kind !== "backingTrack") throw new Error("backing");
+    // A section's `style` covers both parts, over the track's bassStyle.
+    expect(a.drumsStyle).toEqual({ value: { kind: "builtin", id: "rock" }, from: "section" });
+    expect(a.bassStyle).toEqual({ value: { kind: "builtin", id: "rock" }, from: "section" });
+    expect(b.drumsStyle).toEqual({ value: { kind: "builtin", id: "ballad" }, from: "section" });
+    expect(b.bassStyle).toEqual({ value: { kind: "builtin", id: "funk" }, from: "song" });
   });
 
   it("backing track: instruments come from the section, else the track, else the default", () => {

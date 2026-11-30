@@ -1,0 +1,40 @@
+{
+  "$comment": "Backing track with split grooves: the track plays rock drums under a funk bass (drumsStyle); the bridge overrides only its bass style (bassStyle), and the outro's style covers both parts.",
+  "version": 2,
+  "doc": {
+    "version": 2,
+    "kind": "backingTrack",
+    "title": "Split grooves",
+    "key": "A",
+    "tempo": 104,
+    "style": { "kind": "builtin", "id": "funk" },
+    "drumsStyle": { "kind": "builtin", "id": "rock" },
+    "drums": "simple",
+    "bass": "busy",
+    "voicing": "voice-lead",
+    "sections": [
+      {
+        "id": "verse",
+        "name": "Verse",
+        "progression": "i iv",
+        "barsPerChord": 1
+      },
+      {
+        "id": "bridge",
+        "name": "Bridge",
+        "progression": "bVI bVII",
+        "barsPerChord": 1,
+        "bassStyle": { "kind": "builtin", "id": "ballad" },
+        "bass": "simple"
+      },
+      {
+        "id": "outro",
+        "name": "Outro",
+        "progression": "i",
+        "barsPerChord": 1,
+        "style": { "kind": "builtin", "id": "shuffle" }
+      }
+    ],
+    "arrangement": ["verse", "bridge", "outro"]
+  }
+}

@@ -7,7 +7,7 @@ import {
   type SectionId,
   type SectionSeed,
 } from "../model/schema";
-import { generateSong, regenerateSection } from "./generate";
+import { backingSeed, generateSong, partStyle, regenerateSection } from "./generate";
 import { STYLES } from "./styles";
 
 const bt = BackingTrack.parse({
@@ -111,6 +111,63 @@ describe("generateSong", () => {
   it("caches by input identity", () => {
     expect(generateSong(bt, STYLES)).toBe(song);
     expect(generateSong(structuredClone(bt), STYLES)).not.toBe(song);
+  });
+});
+
+describe("split grooves (drumsStyle / bassStyle)", () => {
+  const builtin = (id: "pop" | "rock" | "funk" | "ballad") => ({ kind: "builtin", id }) as const;
+
+  it("partStyle: the section's own part style, its style, then the track's", () => {
+    const track = { style: builtin("pop"), bassStyle: builtin("funk") };
+    expect(partStyle(track, undefined, "drums")).toEqual(builtin("pop"));
+    expect(partStyle(track, undefined, "bass")).toEqual(builtin("funk"));
+    expect(partStyle(track, { style: builtin("rock") }, "bass")).toEqual(builtin("rock"));
+    expect(partStyle(track, { drumsStyle: builtin("ballad") }, "drums")).toEqual(builtin("ballad"));
+    expect(partStyle(track, { drumsStyle: builtin("ballad") }, "bass")).toEqual(builtin("funk"));
+  });
+
+  it("a seed names a part's style only when it differs from `style`", () => {
+    expect(backingSeed(bt, bt.sections[0])).toEqual({
+      progression: "I vi:1 IV/I",
+      barsPerChord: 2,
+      style: builtin("pop"),
+      drums: "simple",
+      bass: "simple",
+    });
+    const split = BackingTrack.parse({ ...bt, drumsStyle: builtin("rock") });
+    expect(backingSeed(split, split.sections[0])).toMatchObject({
+      style: builtin("pop"),
+      drumsStyle: builtin("rock"),
+    });
+    expect(backingSeed(split, split.sections[0]).bassStyle).toBeUndefined();
+  });
+
+  it("changing the drum style leaves the bass unchanged, and the other way round", () => {
+    const base = generateSong(bt, STYLES).sections[0];
+    const drumsOnly = generateSong(
+      BackingTrack.parse({ ...bt, drumsStyle: builtin("funk") }),
+      STYLES,
+    ).sections[0];
+    expect(drumsOnly.parts).toEqual(base.parts);
+    expect(drumsOnly.drums).not.toEqual(base.drums);
+    expect(drumsOnly.drums.hat!.slice(0, 7)).toEqual(STYLES.funk.drums.simple.hat!.slice(0, 7));
+
+    const bassOnly = generateSong(BackingTrack.parse({ ...bt, bassStyle: builtin("funk") }), STYLES)
+      .sections[0];
+    expect(bassOnly.drums).toEqual(base.drums);
+    expect(bassOnly.parts).not.toEqual(base.parts);
+  });
+
+  it("regenerating from a split seed reproduces the section", () => {
+    const split = BackingTrack.parse({
+      ...bt,
+      sections: [bt.sections[0], { ...bt.sections[1], bassStyle: builtin("ballad") }],
+    });
+    const song = generateSong(split, STYLES);
+    const b = song.sections[1]!;
+    expect(b.seed).toMatchObject({ style: builtin("rock"), bassStyle: builtin("ballad") });
+    const again = regenerateSection(song, id("b"), b.seed!, STYLES).sections[1];
+    expect(again).toEqual(b);
   });
 });
 

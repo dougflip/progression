@@ -172,23 +172,46 @@ function statusText(transport: Transport, loading: boolean): string | undefined 
   }
 }
 
-/** ♩ tempo · style (backing) or meter (song), for the section on stage. Overrides are marked. */
+/**
+ * ♩ tempo · style (backing) or meter (song), for the section on stage. Overrides are marked.
+ * A backing track whose drums and bass use different styles shows both: "Rock / Funk".
+ */
 function Meta({ settings }: { settings: SectionSettings }) {
   const tempo = settings.tempo;
-  const second =
-    settings.kind === "backingTrack"
-      ? { text: STYLE_LABELS[settings.style.value.id], from: settings.style.from }
-      : {
-          text: `${settings.meter.value.beatsPerBar}/${settings.meter.value.beatUnit}`,
-          from: settings.meter.from,
-        };
   const mark = (from: "song" | "section") => cx(from === "section" && "ovr");
   return (
     <span className="s-meta">
-      <span className={mark(tempo.from)}>♩ {tempo.value}</span> ·{" "}
-      <span className={mark(second.from)}>{second.text}</span>
+      <span className={mark(tempo.from)}>♩ {tempo.value}</span> · <MetaSecond settings={settings} />
     </span>
   );
+}
+
+function MetaSecond({ settings }: { settings: SectionSettings }) {
+  const mark = (from: "song" | "section") => cx(from === "section" && "ovr");
+  switch (settings.kind) {
+    case "song": {
+      const { value, from } = settings.meter;
+      return <span className={mark(from)}>{`${value.beatsPerBar}/${value.beatUnit}`}</span>;
+    }
+    case "backingTrack": {
+      const { drumsStyle: d, bassStyle: b } = settings;
+      if (d.value.id === b.value.id) {
+        const from = d.from === "section" || b.from === "section" ? "section" : "song";
+        return <span className={mark(from)}>{STYLE_LABELS[d.value.id]}</span>;
+      }
+      return (
+        <>
+          <span className={mark(d.from)} title="Drums">
+            {STYLE_LABELS[d.value.id]}
+          </span>
+          {" / "}
+          <span className={mark(b.from)} title="Bass">
+            {STYLE_LABELS[b.value.id]}
+          </span>
+        </>
+      );
+    }
+  }
 }
 
 /** Tap the key to change it. While cycling it shows the lap's key (the KEY strip says the rest). */

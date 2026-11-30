@@ -506,7 +506,10 @@ function checkProgressionBars(
   }
 }
 
-/** Everything the generator needs to (re)build a section. Kept on Song sections for "Regenerate". */
+/**
+ * Everything the generator needs to (re)build a section. Kept on Song sections for "Regenerate".
+ * `drumsStyle` / `bassStyle` pick each part's style; omitted = `style`.
+ */
 export const SectionSeed = z
   .strictObject({
     progression: Progression,
@@ -514,6 +517,8 @@ export const SectionSeed = z
     style: StyleRef,
     drums: Variant,
     bass: Variant,
+    drumsStyle: StyleRef.optional(),
+    bassStyle: StyleRef.optional(),
   })
   .superRefine(checkProgressionBars);
 export type SectionSeed = z.infer<typeof SectionSeed>;
@@ -628,10 +633,13 @@ export const BackingSection = z
     name: label(40),
     progression: Progression,
     barsPerChord: BarsPerChord,
-    // Overrides: omitted = use the BackingTrack value.
+    // Overrides: omitted = use the BackingTrack value. A part's style resolves
+    // drumsStyle/bassStyle → style (this section), then the same on the track.
     style: StyleRef.optional(),
     drums: Variant.optional(),
     bass: Variant.optional(),
+    drumsStyle: StyleRef.optional(),
+    bassStyle: StyleRef.optional(),
     tempo: Bpm.optional(),
     /** Sounds for this section, per role; a role left out uses the track's. */
     instruments: BackingInstruments.optional(),
@@ -655,9 +663,12 @@ export const BackingTrack = z
     title: label(80), // = library item name
     key: KeyName,
     tempo: Bpm,
+    /** The style both parts use, unless `drumsStyle` / `bassStyle` picks another. */
     style: StyleRef,
     drums: Variant,
     bass: Variant,
+    drumsStyle: StyleRef.optional(),
+    bassStyle: StyleRef.optional(),
     voicing: Voicing,
     /** Sounds per role (built-ins only). Omitted, or a role left out = the default. */
     instruments: BackingInstruments.optional(),

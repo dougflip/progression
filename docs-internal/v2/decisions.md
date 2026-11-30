@@ -24,7 +24,7 @@ Background and goals: `version-2.md`.
 
 ## Where settings live
 
-- **Generator inputs** (`BackingTrack`, with per-section overrides): progression, bars per chord, style, drums simple/busy, bass simple/busy, and sounds (built-in patches only; custom patches are for songs). The sounds pass straight through to the generated song's `instruments` and section overrides.
+- **Generator inputs** (`BackingTrack`, with per-section overrides): progression, bars per chord, the drum groove and the bass groove (each a style + simple/busy; `style` is the default for both, `drumsStyle` / `bassStyle` pick another per part), and sounds (built-in patches only; custom patches are for songs). The sounds pass straight through to the generated song's `instruments` and section overrides.
   - In composer they're only the `seed` a section remembers for "Regenerate"; drums and bass are stored note by note.
 - **Rendering** (`Song.defaults`, with section overrides): tempo, meter, swing, voicing, instruments.
   - Voicing is applied by the engine at play time (voice-lead-loop depends on playback order), never stored as notes.
@@ -42,7 +42,7 @@ Background and goals: `version-2.md`.
 Direction A ("Stage & Studio", `explore/a-stage.html`). Areas not built yet keep the earlier decisions until their chunk confirms the change (`m8-plan.md` → "Where direction A differs").
 
 - **The stage is home** in both modes, stopped or playing: what's playing, big. No automatic view switching; playback continues across screens.
-  - Top: the title ▾ (opens the library) with "♩ tempo · style" (songs: meter) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
+  - Top: the title ▾ (opens the library) with "♩ tempo · style" (songs: meter; "Rock / Funk" when drums and bass differ) for the section on stage, overrides in the accent colour. ✎ (the studio) arrives in chunk 4.
   - The key ("Key of C", tap to change `doc.key`; while cycling it shows the lap's key, and the KEY strip says the rest), the section's chord tiles, beat dots, the SONG road, the KEY strip while cycling.
   - The dock: ⚙, ■, ▶/❚❚, ↗ Share. It replaces the action bar on the stage.
   - One-time notices (a shared link or import opened, a link that couldn't be read, a library that had to be reset) show as a banner under the title, dismissed with OK.
