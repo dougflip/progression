@@ -72,7 +72,13 @@ function fakeEngine(initial: Transport["status"] = "stopped") {
         return () => listeners.delete(l);
       },
       getTransport: () => ({ status, scope: { kind: "arrangement" } }) as Transport,
-      setScope: (s: PlayScope) => void calls.push(`scope ${JSON.stringify(s)}`),
+      // Like the engine: a scope change is announced, whatever the status.
+      setScope(s: PlayScope) {
+        calls.push(`scope ${JSON.stringify(s)}`);
+        listeners.forEach((l) =>
+          l({ type: "transport", transport: { status, scope: s } as Transport }),
+        );
+      },
       play: async (from?: unknown) => {
         status = "playing";
         calls.push(`play ${JSON.stringify(from)}`);

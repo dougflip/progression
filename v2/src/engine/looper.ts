@@ -116,6 +116,8 @@ export function makeLooper(deps: {
   const newId = deps.newId ?? randomId;
 
   const currentState = (): LooperState => state;
+  /** True while the looper itself sets the engine's scope. */
+  let loopingSection = false;
   const emit = (e: LooperEvent) => listeners.forEach((l) => l(e));
   function setState(next: LooperState) {
     state = next;
@@ -139,7 +141,9 @@ export function makeLooper(deps: {
         }
         break;
       case "transport":
-        if (e.transport.status !== "playing") cancel(); // pause or stop
+        // Pause or stop cancels. Not our own scope change, which reports a stopped
+        // transport when recording starts from a stop.
+        if (e.transport.status !== "playing" && !loopingSection) cancel();
         break;
       case "beat":
       case "chord":
@@ -244,7 +248,12 @@ export function makeLooper(deps: {
       attempt = { mic, startedAt: started.startedAt, itemId };
 
       // Loop the section and play into its bar 1 (from the top of it if not playing).
-      deps.engine.setScope({ kind: "section", sectionId });
+      loopingSection = true;
+      try {
+        deps.engine.setScope({ kind: "section", sectionId });
+      } finally {
+        loopingSection = false;
+      }
       if (deps.engine.getTransport().status !== "playing") {
         const arrIdx = Math.max(0, src.song.arrangement.indexOf(sectionId));
         await deps.engine.play({ arrIdx, lap: 0, bar: 0 }).catch(() => cancel());
