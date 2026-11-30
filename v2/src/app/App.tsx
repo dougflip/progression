@@ -238,11 +238,20 @@ export function App() {
   };
 
   /**
+   * Playback stops and goes back to the whole song: a looped section is the old item's,
+   * and the new one doesn't have it.
+   */
+  const leaveItem = () => {
+    engine.stop();
+    engine.setScope({ kind: "arrangement" });
+  };
+
+  /**
    * Opens something else: playback stops (the new item starts from its top) and the
    * custom-key memory follows the new item's practice.
    */
   const switchTo = (next: LibraryStore) => {
-    engine.stop();
+    leaveItem();
     setLibrary(next);
     setCustomKeys(customKeysOf(currentItem(next).practice));
   };
@@ -252,7 +261,7 @@ export function App() {
     const id = randomId() as ItemId;
     const practice = env.practice ?? DEFAULT_PRACTICE;
     setLibrary((l) => openItem(addItem(l, { doc: env.doc, practice, origin }, id, Date.now()), id));
-    engine.stop();
+    leaveItem();
     setCustomKeys(customKeysOf(practice));
     setNotice({ kind: "added", title: env.doc.title, origin, hadTakes });
   };
@@ -295,7 +304,7 @@ export function App() {
       // A take still being recorded belongs to Scratch, which is reset: drop it.
       looper.cancel();
       // The kept item opens. If Scratch was playing, the same music carries on.
-      if (library.currentItemId !== scratch.id) engine.stop();
+      if (library.currentItemId !== scratch.id) leaveItem();
       setLibrary((l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()));
       setCustomKeys(customKeysOf(scratch.practice));
       deleteItemAudio(scratch.id);
@@ -423,7 +432,7 @@ export function App() {
     onLoops: (id) => showLoops(id),
     onComposed: (doc, id, from) => {
       const practice = item.practice;
-      engine.stop();
+      leaveItem();
       setLibrary((l) =>
         openItem(addItem(l, { doc, practice, origin: "created" }, id, Date.now()), id),
       );

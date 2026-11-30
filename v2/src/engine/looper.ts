@@ -68,6 +68,8 @@ export interface LooperEngine {
   getTransport(): Transport;
   setScope(scope: PlayScope): void;
   play(from?: Position): Promise<void>;
+  /** Starts the audio clock. Called inside the Record tap: browsers only allow it there. */
+  unlock(): void;
   setSilenced(on: boolean): void;
 }
 
@@ -230,6 +232,8 @@ export function makeLooper(deps: {
           return assertNever(available);
       }
 
+      // Playback starts after the mic opens, outside the tap: start the clock now.
+      deps.engine.unlock();
       const itemId = deps.itemId();
       setState({ kind: "arming", sectionId });
       const mic = deps.openMic();

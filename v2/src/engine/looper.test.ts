@@ -77,6 +77,7 @@ function fakeEngine(initial: Transport["status"] = "stopped") {
         status = "playing";
         calls.push(`play ${JSON.stringify(from)}`);
       },
+      unlock: () => void calls.push("unlock"),
       setSilenced: (on: boolean) => void calls.push(`silenced ${on}`),
     },
   };
@@ -144,8 +145,9 @@ describe("looper", () => {
     const t = setup();
     await t.looper.record(VERSE);
     expect(t.looper.state()).toEqual({ kind: "arming", sectionId: "verse" });
-    // Arming loops the section and plays from its top.
+    // The audio clock starts inside the tap; arming loops the section and plays from its top.
     expect(t.engine.calls).toEqual([
+      "unlock",
       'scope {"kind":"section","sectionId":"verse"}',
       'play {"arrIdx":1,"lap":0,"bar":0}',
     ]);
@@ -173,6 +175,13 @@ describe("looper", () => {
       ok: true,
       value: { kind: "found", audio: { itemId: "item", bar1Ms: 500, takeMs: 4000 } },
     });
+  });
+
+  it("starts the audio clock in the tap itself, before waiting for the mic", async () => {
+    const t = setup();
+    const recording = t.looper.record(VERSE);
+    expect(t.engine.calls).toEqual(["unlock"]);
+    await recording;
   });
 
   it("the take belongs to the item open when it was armed", async () => {
