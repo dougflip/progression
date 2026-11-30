@@ -19,6 +19,7 @@ import type {
   KeyName,
   LibraryStore,
   Mix,
+  Origin,
   Practice,
   SectionId,
   ShareEnvelope,
@@ -247,22 +248,33 @@ export function App() {
   };
 
   /**
-   * Opens something else: playback stops (the new item starts from its top) and the
-   * custom-key memory follows the new item's practice.
+   * Every way of opening another item comes through here. `change` makes the library
+   * with the new item open; `practice` is that item's, so the custom-key memory
+   * follows it. Playback stops and goes back to the whole song (the new item starts
+   * from its top), except for Keep, where the same music carries on under a new name.
    */
-  const switchTo = (next: LibraryStore) => {
-    leaveItem();
-    setLibrary(next);
-    setCustomKeys(customKeysOf(currentItem(next).practice));
+  const openWith = (
+    change: (l: LibraryStore) => LibraryStore,
+    practice: DeepReadonly<Practice>,
+    sound: "stop" | "carryOn" = "stop",
+  ) => {
+    if (sound === "stop") leaveItem();
+    setLibrary(change);
+    setCustomKeys(customKeysOf(practice));
+  };
+
+  /** Opens what `next` has open. */
+  const switchTo = (next: LibraryStore) => openWith(() => next, currentItem(next).practice);
+
+  /** Adds a new saved item and opens it. */
+  const addAndOpen = (doc: DeepReadonly<Doc>, practice: DeepReadonly<Practice>, origin: Origin) => {
+    const id = randomId() as ItemId;
+    openWith((l) => openItem(addItem(l, { doc, practice, origin }, id, Date.now()), id), practice);
   };
 
   /** A new saved item from a link or an import, opened on the stage. */
   const addIncoming = (env: ShareEnvelope, origin: "shared" | "imported", hadTakes: boolean) => {
-    const id = randomId() as ItemId;
-    const practice = env.practice ?? DEFAULT_PRACTICE;
-    setLibrary((l) => openItem(addItem(l, { doc: env.doc, practice, origin }, id, Date.now()), id));
-    leaveItem();
-    setCustomKeys(customKeysOf(practice));
+    addAndOpen(env.doc, env.practice ?? DEFAULT_PRACTICE, origin);
     setNotice({ kind: "added", title: env.doc.title, origin, hadTakes });
   };
 
@@ -303,10 +315,12 @@ export function App() {
       setLibraryError(undefined);
       // A take still being recorded belongs to Scratch, which is reset: drop it.
       looper.cancel();
-      // The kept item opens. If Scratch was playing, the same music carries on.
-      if (library.currentItemId !== scratch.id) leaveItem();
-      setLibrary((l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()));
-      setCustomKeys(customKeysOf(scratch.practice));
+      // The kept item opens. If Scratch was open, the same music carries on.
+      openWith(
+        (l) => keepScratch(l, kept, id, STARTERS[0]!, Date.now()),
+        scratch.practice,
+        library.currentItemId === scratch.id ? "carryOn" : "stop",
+      );
       deleteItemAudio(scratch.id);
       close();
     },
@@ -336,14 +350,7 @@ export function App() {
       deleteItemAudio(id);
     },
     newSong: () => {
-      const id = randomId() as ItemId;
-      const doc = blankSong();
-      switchTo(
-        openItem(
-          addItem(library, { doc, practice: DEFAULT_PRACTICE, origin: "created" }, id, Date.now()),
-          id,
-        ),
-      );
+      addAndOpen(blankSong(), DEFAULT_PRACTICE, "created");
       go("studio"); // name it and set its song row
     },
     import: (text: string) => {
@@ -432,11 +439,10 @@ export function App() {
     onLoops: (id) => showLoops(id),
     onComposed: (doc, id, from) => {
       const practice = item.practice;
-      leaveItem();
-      setLibrary((l) =>
-        openItem(addItem(l, { doc, practice, origin: "created" }, id, Date.now()), id),
+      openWith(
+        (l) => openItem(addItem(l, { doc, practice, origin: "created" }, id, Date.now()), id),
+        practice,
       );
-      setCustomKeys(customKeysOf(practice));
       setNotice({ kind: "composer", title: doc.title, from });
       window.scrollTo(0, 0);
     },
