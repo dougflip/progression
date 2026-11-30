@@ -425,6 +425,16 @@ Editing a `Song` note by note: the studio for songs (6a), then the section edito
 
 **6b: the section editor**
 
+Know from 6a:
+
+- Already built:
+  - `remeterSection` / `setSectionMeter` (with a typed `Cut`), the swing presets (`core/time.ts`), `MeterSheet` with `meterCutText`
+  - the section sheets: `StudioSheets` taking a section
+- The editor's ⚙ reuses those sheets, and its bars change follows the meter's pattern: a pure function returns the cut, and the sheet confirms it.
+- Wire the song card's tap to open the editor, and remove the "note by note comes next" line.
+- Use `openWith` for anything that opens an item.
+- Small clean-up: `appStudio.tsx` collects a deleted section's take ids by hand; use `sectionTakes` (`core/looper.ts`).
+
 Know from 6a: `setSectionMeter` / `remeterSection` and the swing presets are built, as is the meter sheet's confirm (`MeterSheet`, `meterCutText`). The section editor's ⚙ can open the studio's section sheets (`StudioSheet` with `section`). Song cards don't open the editor yet: wire the tap (and replace the "comes next" line in `Studio.tsx`).
 
 - **Header:**
@@ -462,6 +472,12 @@ Listen checks for the user, phone and laptop.
 ### 7. Polish
 
 A whole-app pass against the checklist, the e2e flows still missing, `docs.html` and a version bump (per AGENTS.md).
+
+## UX notes
+
+The first pass ships every screen with a solid core behind it. Then UX passes rework one area at a time, each its own small chunk (brief, session, PR), starting from real use. Note anything that feels off while using the app here: one line each, with the area. Chunk sessions don't act on these unless their brief says so.
+
+- (none yet)
 
 ## Open questions
 
