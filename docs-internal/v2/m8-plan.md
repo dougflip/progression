@@ -74,7 +74,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 2   | Skeleton + the stage                           | done        |
 | 3   | Library, links, import, Share                  | done        |
 | 4   | Studio: backing-track editing                  | done        |
-| 5   | Loops                                          | not started |
+| 5   | Loops                                          | brief ready |
 | 6   | Composer (may split: overview, section editor) | not started |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
 
@@ -268,9 +268,98 @@ Know from 4a:
 
 ### 5. Loops
 
-Brief written after chunk 4. Known scope: the Loops tab in the ⚙ drawer (`a-stage.html`: d-loops), plus how the stage shows takes and "loops are off while cycling". The bench's `app/player/Looper.tsx` has the states, errors and texts.
+Recording in the app: the ⚙ drawer's 🎙 Loops tab (`a-stage.html`: d-loops), takes on the stage and the studio cards, and the device settings. One PR. The engine, the looper state machine, the loop store and the take edits are built and tested (M6). This chunk wires them into the app; it adds no engine features.
 
-From 4b: `SectionCardView.takes` counts a section's takes (cards don't show it yet; the ⋯ menu is a natural place for "Loops for this section"). Deleting a section deletes its takes' audio (`deleteTakeAudio`), and `setProgression` refuses to make a section shorter than a take.
+**Already there (read first)**
+
+- `engine/looper.ts`: `makeBrowserLooper` (states, typed `RecordError`, the `recorded` event), `browserMic`.
+- `core/looper.ts`: `recordAvailability`, `takeWarnings`, `addTake` / `updateTake` / `removeTake`, `nextTakeName`, `copyTakes`.
+- `storage/loopStore.ts`: `openLoopStore`, `requestPersistence`.
+- The app's engine already plays takes from the device store (`progression-v2`), and `loopProblem` events report missing or failed audio.
+- `app/useLooper.ts` (React view of the looper). The bench's `app/player/Looper.tsx` has the states, errors and texts. It's bench UI: reuse its texts and logic, not its layout.
+- From 4b:
+  - `SectionCardView.takes` counts a section's takes.
+  - Deleting a section deletes its takes' audio (`deleteTakeAudio`).
+  - `setProgression` refuses to make a section shorter than a take.
+
+**First commit: slim `App.tsx` (no behaviour change).** It's about 700 lines. Move the studio wiring into its own module or hook before adding the looper:
+
+- the section props
+- `forSection`, `sectionGroove`, `openComposer`
+
+The looper's wiring then goes in its own module beside `appEngine.ts` (e.g. `appLooper.ts`), not in `App.tsx`.
+
+**Decided (with the user)**
+
+- **Loops is a ⚙ drawer tab**, not a separate sheet. Rewrite `decisions.md` → Looper "UI: one Loops sheet" to match.
+- **Loop offset and "Silence while recording" live in the Loops tab only**, under "Timing". The App tab doesn't repeat them. Fix `decisions.md` → Screens, which says they join App.
+- **Studio cards:**
+  - A card shows "🎙 2" when its section has takes.
+  - Tapping it, or ⋯ → Loops, puts the stage on that section and opens the ⚙ Loops tab. If playing, use the queued section jump; if stopped, set the position.
+  - Recording happens only in the Loops tab.
+
+**Device settings**
+
+- Add `silenceWhileRecording` to `AppPrefs` additively, defaulting to off. `loadPrefs` already falls back field by field.
+- Apply `loopOffsetMs` to the engine at startup and on every change.
+- **The bench reads and writes the same `AppPrefs`**, because the offset is one device setting. Remove `benchStore.ts`'s `LooperPrefs`. The bench keeps its own loop store.
+- **Ask for persistent storage** (`requestPersistence`) at the first recording, not at startup: Firefox shows a prompt.
+
+**The Loops tab** (the section on stage)
+
+- **Header:** "Verse · the section on stage".
+- **Record button:** "● Record over Verse".
+  - Its states come from the looper: idle, arming, recording (with the bar it's on), saving.
+  - Pause or stop cancels.
+  - When recording isn't possible, `recordAvailability` says why, in plain words. Cases: cycling ("Loops are off while cycling keys"), no mic or unsupported.
+- **Errors:** recording errors use the bench's texts (`RecordError`; mic denied or missing, empty recording, save failed or disk full). They show inline, and the looper returns to idle.
+- **Takes** ("all play together"), one row per take:
+  - an on/off switch (`muted`)
+  - the name; tap to rename, with the same rule as titles
+  - bars
+  - a gain slider
+  - ✕, with an inline confirm naming the take
+- **Warnings** come from `takeWarnings`, in the sketch's words ("Recorded at ♩ 96; the song is now ♩ 100. It still plays, unstretched.").
+- **Problems:** a `loopProblem` from the engine marks the row (missing: "isn't on this device"; failed: "couldn't load") and offers Delete.
+- **Footer:** "Recordings stay on this device. Shared links don't include them. Loops are off while cycling keys."
+
+**The `recorded` event → the doc**
+
+- The take goes into the item that was open when recording started, through `addTake` (and `editCurrent`).
+- Opening another item stops playback, which cancels a recording. Keep that true, and test it.
+- **Order:** audio is saved before the doc names it (the looper already does this). Deleting a take removes it from the doc, then its audio.
+- If the library can't save (the 4a banner), say so in the tab as well. The next startup sweep would drop the new take's audio.
+
+**On the stage**
+
+- **While arming or recording**, the stage shows it with the drawer closed: a "● Recording · bar 2 of 4" marker near the title.
+- **Sections with unmuted takes** get a small 🎙 on their SONG road entry.
+- **While cycling**, the road's 🎙 marks are dimmed. The Loops tab explains why.
+
+**Close these open questions**
+
+- **(3)** The Scratch starter-replace confirm names Scratch's takes.
+- **(4b)** Check the section-delete confirm wording against real recordings.
+- **(2)** Separate loop offsets: removed by the shared `AppPrefs` above.
+
+**Tests**
+
+- Component tests for the Loops tab in each looper state: idle, arming, recording, error, off while cycling, unavailable. Also take rows with warnings and problems, and the card's 🎙 count.
+- Unit tests:
+  - prefs migration (old prefs without `silenceWhileRecording`)
+  - the `recorded` → `addTake` path landing on the item open at arming
+  - take delete order
+- e2e: if Chromium's fake mic works with the v1 Playwright setup (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`), record one take, see its row, reload, see it again, and delete it. If it doesn't, cover the tab without the mic and say so in the report.
+- Listen checks for the user:
+  - record and overdub on phone and laptop
+  - set the offset by ear
+  - reload keeps takes
+  - delete
+  - mic denied
+  - cycling turns loops off
+  - Keep and Open in composer carry takes
+
+**Out of scope:** export, take trimming, take offset within the section, time-stretch, and loops in the composer's section editor (chunk 6).
 
 ### 6. Composer
 
@@ -291,12 +380,9 @@ Add questions found during a chunk here, with the chunk number.
 - (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. The 4a groove drawing does the same (no built-in style has such hits yet). (chunk 6)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
-- (3) Replacing Scratch with a starter drops its takes (the sweep removes the audio); the confirm should name them once Scratch can record. (chunk 5)
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
 - (4a) The tempo sheet has −5 −1 +1 +5 and a slider; no tap tempo. Decide after using it on a phone. (chunk 7)
 - (4b) A section's bars-per-chord (1/2/4) has no control; the keypad sets each chord's bars and "type instead" can write `:bars`. Add it to the card's ⋯ menu if it's missed. (chunk 7)
 - (4b) On a phone the docked keypad (about 250 px) can cover the selected token near the bottom of the page; scroll it into view if that's a problem. (chunk 7)
 - (4b) Keypad edits that fail (too long, shorter than a recording) show the problem on the card, not in the keypad. (chunk 7)
 - (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (chunk 7)
-- (4b) Deleting a section with recordings deletes their audio too (no undo). Chunk 5 makes recordings real; check the confirm wording then. (chunk 5)
-- (2) The app and the bench keep separate loop offsets (`AppPrefs.loopOffsetMs` vs the bench's key). Chunk 5 moves the looper to `AppPrefs` (and adds `silenceWhileRecording`).
