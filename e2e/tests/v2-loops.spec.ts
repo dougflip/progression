@@ -10,12 +10,6 @@ test.use({
   permissions: ["microphone"],
 });
 
-// TEMP diagnostics for CI: the browser console, and the stage's status while waiting.
-test.beforeEach(({ page }) => {
-  page.on("console", (m) => console.log(`[console.${m.type()}] ${m.text()}`));
-  page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
-});
-
 const drawer = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 
 /** The open item's doc, as saved on this device. */
