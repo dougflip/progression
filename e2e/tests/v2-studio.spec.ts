@@ -291,3 +291,89 @@ test("v2 studio - + New song opens in the studio", async ({ page }) => {
   await expect(mini(page)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("New song");
 });
+
+// ── Chunk 6a: the studio for songs ───────────────────────────────────────────
+
+/** Opens the 12-bar blues in composer: a song item, open in the studio. */
+async function composeBlues(page: Page) {
+  await page.goto(V2);
+  await openStudio(page);
+  await page.getByRole("button", { name: "Open in composer" }).click();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    "12-bar blues (song)",
+  );
+}
+
+test("v2 studio - a song's cards show its chords; no keypad", async ({ page }) => {
+  await composeBlues(page);
+  await expect(card(page, "A").getByLabel("I7 C7, 4 bars")).toBeVisible();
+  await expect(card(page, "A").getByRole("button", { name: /^I7/ })).toHaveCount(0);
+  await expect(page.getByText("note by note comes next")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in composer" })).toHaveCount(0);
+});
+
+test("v2 studio - a song's meter: 3/4 after a confirm that names what's lost", async ({ page }) => {
+  await composeBlues(page);
+  await songRow(page).getByRole("button", { name: "Meter 4/4" }).click();
+  const sheet = page.getByRole("dialog", { name: "Meter" });
+  await sheet.getByRole("button", { name: "3/4" }).click();
+  const confirm = sheet.getByRole("group", { name: "Confirm meter" });
+  await expect(confirm).toContainText(/3\/4 drops .* from the end of each bar in “A”/);
+  // Nothing changes until it's confirmed.
+  expect((await savedDoc(page)).defaults).toMatchObject({ meter: { beatsPerBar: 4 } });
+  await confirm.getByRole("button", { name: "Change to 3/4" }).click();
+  await expect(confirm).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close" }).click();
+
+  await expect(songRow(page).getByRole("button", { name: "Meter 3/4" })).toBeVisible();
+  const doc = (await savedDoc(page)) as {
+    defaults: { meter: unknown };
+    sections: { bars: number }[];
+  };
+  expect(doc.defaults.meter).toEqual({ beatsPerBar: 3, beatUnit: 4 });
+  expect(doc.sections[0]!.bars).toBe(12); // sections keep their bars
+  await mini(page).getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".s-meta")).toContainText("3/4");
+});
+
+test("v2 studio - a song section's own swing, then back to the song's", async ({ page }) => {
+  await composeBlues(page);
+  await card(page, "A").getByRole("button", { name: "+ change" }).click();
+  await page
+    .getByRole("dialog", { name: "Change · A" })
+    .getByRole("button", { name: /Swing/ })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Swing · A" });
+  await sheet.getByRole("button", { name: /^Light/ }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  const chip = card(page, "A").getByRole("button", { name: "Light swing" });
+  await expect(chip).toHaveClass(/ovr/);
+  expect((await savedDoc(page)).sections).toMatchObject([{ overrides: { swing: 0.33 } }]);
+
+  await chip.click();
+  await sheet.getByRole("button", { name: /Song default \(Straight\)/ }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(card(page, "A").getByRole("button", { name: "Light swing" })).toHaveCount(0);
+  expect((await savedDoc(page)).sections).toMatchObject([{ overrides: {} }]);
+});
+
+test("v2 studio - a new song: + Section, Duplicate, then reload", async ({ page }) => {
+  await page.goto(V2);
+  await title(page).click();
+  await library(page).getByRole("button", { name: "+ New song" }).click();
+  await expect(mini(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "+ Section" }).click();
+  await expect(card(page, "Section 2")).toContainText("No chords yet.");
+  await expect(order(page).getByRole("button", { name: "Section 2" })).toBeVisible();
+
+  await card(page, "A").getByRole("button", { name: "More for A" }).click();
+  await card(page, "A").getByRole("button", { name: "Duplicate" }).click();
+  await expect(card(page, "A copy")).toContainText("not in the song order");
+
+  await page.reload();
+  await openStudio(page);
+  await expect(card(page, "A copy")).toBeVisible();
+  const doc = (await savedDoc(page)) as { sections: { name: string }[] };
+  expect(doc.sections.map((s) => s.name)).toEqual(["A", "A copy", "Section 2"]);
+});

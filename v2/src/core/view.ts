@@ -41,7 +41,9 @@ import { formatNumeral, parseProgression } from "./numerals";
 import { DEFAULT_INSTRUMENTS, effectiveSettings, findSection, lapKeys } from "./settings";
 import { sectionIdAt } from "./schedule";
 import { STYLE_LABELS, VARIANT_LABELS, type Styles } from "./styles";
+import { builtinSounds } from "./sounds";
 import { chordName } from "./spelling";
+import { beatLength, sameMeter } from "./time";
 import { nextPosition } from "./transport";
 
 type R<T> = DeepReadonly<T>;
@@ -257,7 +259,7 @@ export type SongRowView = {
       kind: "backingTrack";
       grooves: Record<GroovePart, { style: R<StyleRef>; variant: Variant; text: string }>;
     }
-  | { kind: "song" }
+  | { kind: "song"; meter: R<Meter>; swing: Swing }
 );
 
 export function songRowView(doc: R<Doc>): SongRowView {
@@ -286,8 +288,20 @@ export function songRowView(doc: R<Doc>): SongRowView {
         tempo: doc.defaults.tempo,
         voicing: doc.defaults.voicing,
         sounds: { chords: doc.instruments.chords, bass: doc.instruments.bass },
+        meter: doc.defaults.meter,
+        swing: doc.defaults.swing,
       };
   }
+}
+
+/** The sounds a role's picker offers: the built-ins, then a song's own patches for that role. */
+export function soundOptions(doc: R<Doc>, role: "chords" | "bass"): R<PatchRef>[] {
+  const builtins: R<PatchRef>[] = builtinSounds(role);
+  if (doc.kind === "backingTrack") return builtins;
+  const custom = Object.entries(doc.patches)
+    .filter(([, p]) => p.role === role)
+    .map(([id]) => ({ kind: "custom", id }) as R<PatchRef>);
+  return [...builtins, ...custom];
 }
 
 /** One row of a groove's small drawing: 16 sixteenth steps, `true` = a hit or note. */
@@ -402,34 +416,78 @@ export function nowView(
   return { ...base, next: undefined };
 }
 
-/** One chord of a section card: a token of the progression. Its index is the chord's. */
+/** One chord of a section card. Its index is the chord's (in the progression or `chords`). */
 export interface TokenView {
   numeral: string; // "ii7", "IV/I"
   name: string; // in the key: "Dm7"
+  /** Bars it lasts (a song's chord may last part of one: 0.5). */
   bars: number;
+  /** Its length when it isn't one bar: "2 bars", "2 beats". */
+  length: string | undefined;
+}
+
+/** A backing section's token: a chord of its progression. */
+export interface BackingTokenView extends TokenView {
   /** It has its own `:bars` (else the section's bars-per-chord). */
   ownBars: boolean;
 }
 
-/** A backing section as its studio card shows it. */
-export interface SectionCardView {
+/** What a studio card shows for either doc kind. */
+interface CardBase {
   id: SectionId;
   name: string;
   bars: number;
   color: number;
-  progression: string;
-  barsPerChord: number;
-  tokens: TokenView[];
   /** Entries in the song order (0: it doesn't play). */
   plays: number;
-  grooves: Record<GroovePart, { text: string; from: Setting<unknown>["from"] }>;
   tempo: Setting<Bpm>;
   sounds: Record<"chords" | "bass", Setting<R<PatchRef>>>;
   takes: number;
 }
 
-/** Every section of a backing track as a card, chord names in `key`. */
-export function sectionCardsView(bt: R<BackingTrack>, key: KeyName): SectionCardView[] {
+/** A section as its studio card shows it, by doc kind. */
+export type SectionCardView =
+  | (CardBase & {
+      kind: "backingTrack";
+      tokens: BackingTokenView[];
+      progression: string;
+      barsPerChord: number;
+      grooves: Record<GroovePart, { text: string; from: Setting<unknown>["from"] }>;
+    })
+  | (CardBase & {
+      kind: "song";
+      tokens: TokenView[];
+      meter: Setting<R<Meter>>;
+      /** Its meter isn't the song's (shown by the bars). */
+      ownMeter: boolean;
+      swing: Setting<Swing>;
+      voicing: Setting<Voicing>;
+    });
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A length in bars as a card says it: undefined for one bar, else "2 bars" or "3 beats". */
+function lengthText(ticks: number, meter: R<Meter>): string | undefined {
+  const bar = barLength(meter);
+  if (ticks === bar) return undefined;
+  if (ticks % bar === 0) return plural(ticks / bar, "bar");
+  const beats = ticks / beatLength(meter);
+  return plural(Math.round(beats * 100) / 100, "beat");
+}
+
+/** Every section of the doc as a card, chord names in `key`. */
+export function sectionCardsView(doc: R<Doc>, key: KeyName): SectionCardView[] {
+  switch (doc.kind) {
+    case "backingTrack":
+      return backingCards(doc, key);
+    case "song":
+      return songCards(doc, key);
+  }
+}
+
+const playsOf = (doc: R<Doc>, id: SectionId) => doc.arrangement.filter((x) => x === id).length;
+
+function backingCards(bt: R<BackingTrack>, key: KeyName): SectionCardView[] {
   return bt.sections.map((s, i) => {
     const parsed = parseProgression(s.progression);
     const chords = parsed.ok ? parsed.chords : [];
@@ -441,13 +499,18 @@ export function sectionCardsView(bt: R<BackingTrack>, key: KeyName): SectionCard
           ? ("section" as const)
           : ("song" as const),
     });
-    const tokens = chords.map((c) => ({
-      numeral: formatNumeral(c),
-      name: chordName(c, key),
-      bars: c.bars ?? s.barsPerChord,
-      ownBars: c.bars !== undefined,
-    }));
+    const tokens = chords.map((c): BackingTokenView => {
+      const bars = c.bars ?? s.barsPerChord;
+      return {
+        numeral: formatNumeral(c),
+        name: chordName(c, key),
+        bars,
+        length: bars === 1 ? undefined : plural(bars, "bar"),
+        ownBars: c.bars !== undefined,
+      };
+    });
     return {
+      kind: "backingTrack",
       id: s.id,
       name: s.name,
       bars: tokens.reduce((n, t) => n + t.bars, 0),
@@ -455,7 +518,7 @@ export function sectionCardsView(bt: R<BackingTrack>, key: KeyName): SectionCard
       progression: s.progression,
       barsPerChord: s.barsPerChord,
       tokens,
-      plays: bt.arrangement.filter((id) => id === s.id).length,
+      plays: playsOf(bt, s.id),
       grooves: {
         drums: groove(st.drumsStyle, st.drums),
         bass: groove(st.bassStyle, st.bass),
@@ -463,6 +526,35 @@ export function sectionCardsView(bt: R<BackingTrack>, key: KeyName): SectionCard
       tempo: st.tempo,
       sounds: { chords: st.instruments.chords, bass: st.instruments.bass },
       takes: s.loops?.length ?? 0,
+    };
+  });
+}
+
+function songCards(song: R<Song>, key: KeyName): SectionCardView[] {
+  return song.sections.map((s, i) => {
+    const st = sectionSettings(song, s.id);
+    if (st.kind !== "song") throw new Error("a song's settings");
+    const meter = st.meter.value;
+    return {
+      kind: "song",
+      id: s.id,
+      name: s.name,
+      bars: s.bars,
+      color: i % SECTION_COLORS,
+      tokens: s.chords.map((c) => ({
+        numeral: formatNumeral(c),
+        name: chordName(c, key),
+        bars: c.duration / barLength(meter),
+        length: lengthText(c.duration, meter),
+      })),
+      plays: playsOf(song, s.id),
+      tempo: st.tempo,
+      meter: st.meter,
+      ownMeter: !sameMeter(meter, song.defaults.meter),
+      swing: st.swing,
+      voicing: st.voicing,
+      sounds: { chords: st.instruments.chords, bass: st.instruments.bass },
+      takes: s.loops.length,
     };
   });
 }

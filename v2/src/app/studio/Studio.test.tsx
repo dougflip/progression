@@ -2,7 +2,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { blankSong } from "../../core/blank";
-import { setSectionGroove, setSectionTempo, trackGroove } from "../../core/edit";
+import {
+  addSection,
+  setSectionGroove,
+  setSectionMeter,
+  setSectionSwing,
+  setSectionTempo,
+  setSwing,
+  trackGroove,
+} from "../../core/edit";
+import { generateSong } from "../../core/generate";
 import { keypadView } from "../../core/progression";
 import { STYLES } from "../../core/styles";
 import {
@@ -10,21 +19,25 @@ import {
   sectionCardsView,
   songOrderView,
   songRowView,
+  soundOptions,
   type NowView,
+  type SectionCardView,
 } from "../../core/view";
 import type { Transport } from "../../model/runtime";
-import { BackingTrack, type SectionId } from "../../model/schema";
+import { BackingTrack, Song, type PatchId, type SectionId } from "../../model/schema";
 import { saveErrorText } from "../library/messages";
 import { STARTERS } from "../starters";
 import { Keypad } from "./Keypad";
-import { progressionProblemText } from "./messages";
-import { SectionCard, type SectionCardProps } from "./SectionCard";
+import { meterCutText, progressionProblemText } from "./messages";
+import { SectionCard, unsetSettings, type SectionCardProps } from "./SectionCard";
 import { SongOrder } from "./SongOrder";
 import { Studio, type SectionsProps, type StudioProps } from "./Studio";
 import {
   GroovePicker,
+  MeterSheet,
   SectionChangeSheet,
   SoundSheet,
+  SwingSheet,
   TempoSheet,
   VoicingSheet,
 } from "./StudioSheets";
@@ -53,6 +66,9 @@ function html(over: Partial<StudioProps> = {}) {
     onGroove: noop,
     onVoicing: noop,
     onSound: noop,
+    onMeter: noop,
+    onSwing: noop,
+    sections: sectionsProps(),
     ...over,
   };
   return renderToStaticMarkup(<Studio {...p} />);
@@ -109,7 +125,7 @@ describe("Studio", () => {
   });
 
   it("a song has no grooves in its row", () => {
-    const h = html({ row: songRowView(blankSong()) });
+    const h = html({ row: songRowView(blankSong()), sections: songSections() });
     expect(h).not.toContain("🥁 Drums");
     expect(h).toContain("🎹 Pad");
   });
@@ -146,6 +162,7 @@ describe("studio sheets", () => {
       <SoundSheet
         role="bass"
         value={{ kind: "builtin", id: "bass-electric-v1" }}
+        options={soundOptions(blues, "bass")}
         onPick={noop}
         onClose={noop}
       />,
@@ -169,6 +186,43 @@ describe("studio sheets", () => {
 });
 
 const sid = (id: string) => id as SectionId;
+
+// A song from a backing track, with a custom bass patch, a 3/4 section and a swung one.
+const song = (() => {
+  const s = Song.parse({
+    ...generateSong(
+      BackingTrack.parse({
+        ...blues,
+        sections: [
+          { id: "v", name: "Verse", progression: "I IV:2 V7", barsPerChord: 1 },
+          { id: "c", name: "Chorus", progression: "vi IV", barsPerChord: 1 },
+        ],
+        arrangement: ["v", "c"],
+      }),
+      STYLES,
+    ),
+    patches: {
+      thump: {
+        kind: "synth",
+        role: "bass",
+        oscillator: { type: "square" },
+        envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.3 },
+        volume: -6,
+      },
+    },
+  });
+  const three = setSectionMeter(s, sid("c"), { beatsPerBar: 3, beatUnit: 4 }).song;
+  return setSectionSwing(three, sid("c"), 0.5);
+})();
+
+function songSections(over: Partial<SectionsProps> = {}): SectionsProps {
+  return sectionsProps({
+    cards: sectionCardsView(song, "C"),
+    order: songOrderView(song),
+    backing: undefined,
+    ...over,
+  });
+}
 const twoParts = BackingTrack.parse({
   ...blues,
   sections: [
@@ -185,15 +239,15 @@ function sectionsProps(over: Partial<SectionsProps> = {}): SectionsProps {
     order: songOrderView(twoParts),
     keyName: "C",
     sounding: undefined,
-    onProgression: () => undefined,
     onSetting: noop,
     onRename: noop,
+    onDuplicate: noop,
     onDelete: noop,
     onAdd: noop,
     onMove: noop,
     onCount: noop,
     onAppend: noop,
-    onOpenComposer: noop,
+    backing: { onProgression: () => undefined, onOpenComposer: noop },
     ...over,
   };
 }
@@ -240,13 +294,20 @@ describe("studio sections", () => {
     expect(h.match(/🎙 \d/g)).toHaveLength(1); // only the Chorus has takes
   });
 
-  it("a song keeps the composer note", () => {
-    expect(html({ row: songRowView(blankSong()) })).toContain("edited in the composer");
+  it("a song: cards and the song order, no keypad and no Open in composer", () => {
+    const h = html({ row: songRowView(song), sections: songSections() });
+    expect(h).toContain("note by note comes next");
+    expect(h).toContain('aria-label="Verse"');
+    expect(h).toContain(">+ Section</button>");
+    expect(h).toContain('aria-label="Song order"');
+    expect(h).not.toContain("Open in composer");
+    expect(h).not.toContain("kp-dock");
+    expect(h).toContain("st-sections no-dock");
   });
 
-  it("shows a composer failure", () => {
-    expect(html({ sections: sectionsProps({ composerError: "Couldn't open" }) })).toContain(
-      'role="alert">Couldn&#x27;t open',
+  it("shows a section action's failure", () => {
+    expect(html({ sections: sectionsProps({ error: "Couldn't duplicate" }) })).toContain(
+      'role="alert">Couldn&#x27;t duplicate',
     );
   });
 });
@@ -268,6 +329,7 @@ describe("section card", () => {
         onTextDone={noop}
         onSetting={noop}
         onRename={noop}
+        onDuplicate={noop}
         onDelete={noop}
         {...over}
       />,
@@ -397,7 +459,13 @@ describe("section sheets", () => {
 
   it("+ change lists what the section doesn't set yet", () => {
     const h = renderToStaticMarkup(
-      <SectionChangeSheet name="Verse" options={["tempo", "bass"]} onPick={noop} onClose={noop} />,
+      <SectionChangeSheet
+        name="Verse"
+        options={["tempo", "bass"]}
+        grooves
+        onPick={noop}
+        onClose={noop}
+      />,
     );
     expect(h).toContain("♩ Tempo");
     expect(h).toContain("🎸 Bass sound");
@@ -409,5 +477,123 @@ describe("section sheets", () => {
       value: 90,
       from: "section",
     });
+  });
+});
+
+describe("songs in the studio", () => {
+  it("the song row adds the meter and swing, and no grooves", () => {
+    const h = html({ row: songRowView(setSwing(song, 0.33)), sections: songSections() });
+    expect(h).toContain('aria-label="Meter 4/4">4/4</button>');
+    expect(h).toContain(">Light swing</button>");
+    expect(h).not.toContain("🥁 Drums");
+  });
+
+  it("a song card: chords shown (not edited), its own meter by the bars, overrides outlined", () => {
+    const [verse, chorus] = sectionCardsView(song, "C");
+    const card = (c: SectionCardView, sounding?: number) =>
+      renderToStaticMarkup(
+        <SectionCard
+          card={c}
+          selected={undefined}
+          sounding={sounding}
+          text={undefined}
+          problem={undefined}
+          last={false}
+          onToken={noop}
+          onAddToken={noop}
+          onText={noop}
+          onTextDone={noop}
+          onSetting={noop}
+          onRename={noop}
+          onDuplicate={noop}
+          onDelete={noop}
+        />,
+      );
+    const v = card(verse!, 1);
+    expect(v).toContain("4 bars");
+    expect(v).not.toContain("4/4");
+    expect(v).toMatch(/<span class="tok w2 playing" aria-label="IV F, 2 bars">/);
+    expect(v).not.toContain('<button type="button" class="tok');
+    expect(v).not.toContain("Add a chord");
+    expect(v).not.toContain("🥁");
+    expect(v).toContain("+ change");
+    const c = card(chorus!);
+    expect(c).toContain("2 bars · 3/4");
+    expect(c).toMatch(/class="chipbtn ovr" aria-label="Meter 3\/4">3\/4/);
+    expect(c).toMatch(/class="chipbtn ovr">Swing 50%/);
+    // An empty section says so.
+    const empty = sectionCardsView(addSection(song, sid("n")), "C").at(-1)!;
+    expect(card(empty)).toContain("No chords yet.");
+  });
+
+  it("+ change offers a song section's meter, swing and voicing too", () => {
+    const [verse, chorus] = sectionCardsView(song, "C");
+    expect(unsetSettings(verse!)).toEqual(["tempo", "meter", "swing", "voicing", "chords", "bass"]);
+    expect(unsetSettings(chorus!)).toEqual(["tempo", "voicing", "chords", "bass"]);
+    const h = renderToStaticMarkup(
+      <SectionChangeSheet
+        name="Verse"
+        options={unsetSettings(verse!)}
+        grooves={false}
+        onPick={noop}
+        onClose={noop}
+      />,
+    );
+    expect(h).toContain("Meter");
+    expect(h).toContain("Swing");
+    expect(h).not.toContain("grooves are on the card");
+  });
+
+  it("sound sheet for a song lists its own patches after the built-ins", () => {
+    const h = renderToStaticMarkup(
+      <SoundSheet
+        role="bass"
+        value={{ kind: "custom", id: "thump" as PatchId }}
+        options={soundOptions(song, "bass")}
+        onPick={noop}
+        onClose={noop}
+      />,
+    );
+    expect(h.indexOf("Electric bass")).toBeLessThan(h.indexOf("thump (custom)"));
+    expect(h).toMatch(/aria-pressed="true"><b>thump \(custom\)/);
+    expect(soundOptions(song, "chords").some((r) => r.kind === "custom")).toBe(false);
+  });
+
+  it("meter sheet: every common meter, the current one marked, and a Song default for a section", () => {
+    const h = renderToStaticMarkup(
+      <MeterSheet
+        value={{ beatsPerBar: 3, beatUnit: 4 }}
+        cutsFor={() => []}
+        onPick={noop}
+        onClose={noop}
+        section={{ name: "Chorus", songValue: "4/4", usesSong: false, onSongDefault: noop }}
+      />,
+    );
+    expect(h).toContain('aria-label="Meter · Chorus"');
+    expect(h).toMatch(/aria-pressed="true">3\/4</);
+    expect(h).toContain(">6/8</button>");
+    expect(h).toMatch(/Song default \(4\/4\)/);
+    expect(h).toContain("Sections keep their bars");
+  });
+
+  it("swing sheet: presets, the slider, and a value that isn't a preset as a percentage", () => {
+    const h = renderToStaticMarkup(<SwingSheet value={0.5} onPick={noop} onClose={noop} />);
+    expect(h).toContain("<b>Straight</b>");
+    expect(h).toContain("<b>Light</b>");
+    expect(h).toContain("<b>Heavy</b>");
+    expect(h).not.toContain('aria-pressed="true"');
+    expect(h).toContain("Swing 50%");
+    expect(h).toContain('min="0" max="100" value="50"');
+  });
+
+  it("names what a meter change cuts", () => {
+    expect(
+      meterCutText("3/4", [
+        { sectionId: sid("v"), name: "Verse", cut: { chords: 2, hits: 8, notes: 0 } },
+        { sectionId: sid("c"), name: "Chorus", cut: { chords: 0, hits: 1, notes: 1 } },
+      ]),
+    ).toBe(
+      "3/4 drops 2 chords and 8 drum hits from the end of each bar in “Verse” and 1 drum hit and 1 bass note in “Chorus”.",
+    );
   });
 });

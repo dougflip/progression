@@ -1,15 +1,19 @@
 /**
- * One backing section in the studio: its name, bars and colour, its chords as tokens
- * (or the progression as text, with a draft that doesn't parse), and what it plays
- * differently from the song (grooves, tempo, sounds; overrides in the accent
- * outline). "🎙 2" counts its takes. The ⋯ menu renames or deletes it, or opens its
- * loops. Taps are callbacks.
+ * One section in the studio: its name, bars and colour, its chords as tokens, and
+ * what it plays differently from the song (overrides in the accent outline). "🎙 2"
+ * counts its takes. The ⋯ menu renames, duplicates or deletes it, or opens its loops.
+ * A backing section's tokens are edited here (keypad, or the progression as text with
+ * a draft that doesn't parse) and it shows its grooves; a song section's chords are
+ * shown only (the section editor edits them) and it shows its meter, swing and
+ * voicing when it has its own. Taps are callbacks.
  */
 
 import { useState, type CSSProperties } from "react";
 import type { GroovePart } from "../../core/generate";
 import { soundName } from "../../core/sounds";
-import type { SectionCardView } from "../../core/view";
+import { meterText, swingText } from "../../core/time";
+import type { SectionCardView, Setting } from "../../core/view";
+import { VOICING_LABELS } from "../../core/voicing";
 import type { Role } from "../../model/schema";
 import { cx } from "../ui/controls";
 import { NameField } from "../ui/NameField";
@@ -18,6 +22,9 @@ import { NameField } from "../ui/NameField";
 export type SectionSetting =
   | { kind: "groove"; part: GroovePart }
   | { kind: "tempo" }
+  | { kind: "meter" }
+  | { kind: "swing" }
+  | { kind: "voicing" }
   | { kind: "sound"; role: Extract<Role, "chords" | "bass"> }
   | { kind: "change" }
   /** Its loops: the stage on this section, the ⚙ Loops tab open. */
@@ -40,6 +47,7 @@ export interface SectionCardProps {
   onTextDone: () => void;
   onSetting: (setting: SectionSetting) => void;
   onRename: (name: string) => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 }
 
@@ -52,11 +60,6 @@ export function SectionCard(props: SectionCardProps) {
   const ovr = (from: "song" | "section") => cx("chipbtn", from === "section" && "ovr");
   const songTag = (from: "song" | "section") =>
     from === "song" && <small className="muted"> song</small>;
-  const unset = [
-    card.tempo.from === "song",
-    card.sounds.chords.from === "song",
-    card.sounds.bass.from === "song",
-  ].some(Boolean);
 
   return (
     <section
@@ -79,6 +82,7 @@ export function SectionCard(props: SectionCardProps) {
         )}
         <span className="muted">
           {card.bars} {card.bars === 1 ? "bar" : "bars"}
+          {card.kind === "song" && card.ownMeter && ` · ${meterText(card.meter.value)}`}
           {card.plays === 0
             ? " · not in the song order"
             : card.plays > 1 && ` · plays ×${card.plays}`}
@@ -112,6 +116,16 @@ export function SectionCard(props: SectionCardProps) {
           <button
             type="button"
             className="chipbtn"
+            onClick={() => {
+              setMenu("closed");
+              props.onDuplicate();
+            }}
+          >
+            Duplicate
+          </button>
+          <button
+            type="button"
+            className="chipbtn"
             disabled={props.last}
             onClick={() => setMenu("confirmDelete")}
           >
@@ -132,93 +146,107 @@ export function SectionCard(props: SectionCardProps) {
         </div>
       )}
 
-      {props.text === undefined ? (
-        <div className="tokens" role="group" aria-label={`${card.name} chords`}>
-          {card.tokens.map((t, i) => (
-            <span key={i} className="tok-wrap">
+      {card.kind === "song" ? (
+        <SongTokens card={card} sounding={props.sounding} />
+      ) : (
+        <>
+          {props.text === undefined ? (
+            <div className="tokens" role="group" aria-label={`${card.name} chords`}>
+              {card.tokens.map((t, i) => (
+                <span key={i} className="tok-wrap">
+                  <button
+                    type="button"
+                    className={cx(
+                      "tok",
+                      t.bars > 1 && "w2",
+                      props.selected === i && "sel",
+                      props.sounding === i && "playing",
+                    )}
+                    aria-pressed={props.selected === i}
+                    aria-label={`${t.numeral} ${t.name}${t.length ? `, ${t.length}` : ""}`}
+                    onClick={() => props.onToken(i)}
+                  >
+                    <span className="n">
+                      {t.numeral}
+                      {t.length && ` · ${t.length}`}
+                    </span>
+                    <span className="c">{t.name}</span>
+                  </button>
+                  {props.selected === i && <span className="caret" aria-hidden="true" />}
+                </span>
+              ))}
               <button
                 type="button"
-                className={cx(
-                  "tok",
-                  t.bars > 1 && "w2",
-                  props.selected === i && "sel",
-                  props.sounding === i && "playing",
-                )}
-                aria-pressed={props.selected === i}
-                aria-label={`${t.numeral} ${t.name}${t.bars > 1 ? `, ${t.bars} bars` : ""}`}
-                onClick={() => props.onToken(i)}
+                className="tok add"
+                aria-label={
+                  props.selected === undefined
+                    ? "Add a chord at the end"
+                    : "Add a chord after this one"
+                }
+                onClick={props.onAddToken}
               >
-                <span className="n">
-                  {t.numeral}
-                  {t.bars > 1 && ` · ${t.bars} bars`}
-                </span>
-                <span className="c">{t.name}</span>
+                +
               </button>
-              {props.selected === i && <span className="caret" aria-hidden="true" />}
-            </span>
-          ))}
-          <button
-            type="button"
-            className="tok add"
-            aria-label={
-              props.selected === undefined ? "Add a chord at the end" : "Add a chord after this one"
-            }
-            onClick={props.onAddToken}
-          >
-            +
-          </button>
-        </div>
-      ) : (
-        <div className="sec-text">
-          <input
-            className="text code-ish"
-            aria-label={`${card.name} progression`}
-            aria-invalid={props.problem !== undefined}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="I IV V vi"
-            value={props.text}
-            onChange={(e) => props.onText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && props.onTextDone()}
-          />
-          <button type="button" className="chipbtn" onClick={props.onTextDone}>
-            Done
-          </button>
-        </div>
-      )}
-      {props.problem && (
-        <div className="sec-problem" role="alert">
-          {props.problem.text}
-          {props.problem.errors.length > 0 && (
-            <ul>
-              {props.problem.errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
+            </div>
+          ) : (
+            <div className="sec-text">
+              <input
+                className="text code-ish"
+                aria-label={`${card.name} progression`}
+                aria-invalid={props.problem !== undefined}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="I IV V vi"
+                value={props.text}
+                onChange={(e) => props.onText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && props.onTextDone()}
+              />
+              <button type="button" className="chipbtn" onClick={props.onTextDone}>
+                Done
+              </button>
+            </div>
           )}
-          <span className="muted">Still playing “{card.progression}”.</span>
-        </div>
+          {props.problem && (
+            <div className="sec-problem" role="alert">
+              {props.problem.text}
+              {props.problem.errors.length > 0 && (
+                <ul>
+                  {props.problem.errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+              {card.kind === "backingTrack" && (
+                <span className="muted">Still playing “{card.progression}”.</span>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       <div className="groove" role="group" aria-label={`${card.name} settings`}>
-        <button
-          type="button"
-          className={ovr(card.grooves.drums.from)}
-          onClick={() => props.onSetting({ kind: "groove", part: "drums" })}
-        >
-          🥁 Drums · {card.grooves.drums.text}
-          {songTag(card.grooves.drums.from)} ▾
-        </button>
-        <button
-          type="button"
-          className={ovr(card.grooves.bass.from)}
-          onClick={() => props.onSetting({ kind: "groove", part: "bass" })}
-        >
-          🎸 Bass · {card.grooves.bass.text}
-          {songTag(card.grooves.bass.from)} ▾
-        </button>
-        {card.tempo.from === "section" && (
+        {card.kind === "backingTrack" && (
+          <>
+            <button
+              type="button"
+              className={ovr(card.grooves.drums.from)}
+              onClick={() => props.onSetting({ kind: "groove", part: "drums" })}
+            >
+              🥁 Drums · {card.grooves.drums.text}
+              {songTag(card.grooves.drums.from)} ▾
+            </button>
+            <button
+              type="button"
+              className={ovr(card.grooves.bass.from)}
+              onClick={() => props.onSetting({ kind: "groove", part: "bass" })}
+            >
+              🎸 Bass · {card.grooves.bass.text}
+              {songTag(card.grooves.bass.from)} ▾
+            </button>
+          </>
+        )}
+        {own(card.tempo) && (
           <button
             type="button"
             className="chipbtn ovr"
@@ -228,7 +256,36 @@ export function SectionCard(props: SectionCardProps) {
             ♩ {card.tempo.value}
           </button>
         )}
-        {card.sounds.chords.from === "section" && (
+        {card.kind === "song" && own(card.meter) && (
+          <button
+            type="button"
+            className="chipbtn ovr"
+            aria-label={`Meter ${meterText(card.meter.value)}`}
+            onClick={() => props.onSetting({ kind: "meter" })}
+          >
+            {meterText(card.meter.value)}
+          </button>
+        )}
+        {card.kind === "song" && own(card.swing) && (
+          <button
+            type="button"
+            className="chipbtn ovr"
+            onClick={() => props.onSetting({ kind: "swing" })}
+          >
+            {swingText(card.swing.value)}
+          </button>
+        )}
+        {card.kind === "song" && own(card.voicing) && (
+          <button
+            type="button"
+            className="chipbtn ovr"
+            aria-label={`Voicing: ${VOICING_LABELS[card.voicing.value].name}`}
+            onClick={() => props.onSetting({ kind: "voicing" })}
+          >
+            🎵 {VOICING_LABELS[card.voicing.value].name}
+          </button>
+        )}
+        {own(card.sounds.chords) && (
           <button
             type="button"
             className="chipbtn ovr"
@@ -238,7 +295,7 @@ export function SectionCard(props: SectionCardProps) {
             🎹 {soundName(card.sounds.chords.value)}
           </button>
         )}
-        {card.sounds.bass.from === "section" && (
+        {own(card.sounds.bass) && (
           <button
             type="button"
             className="chipbtn ovr"
@@ -258,7 +315,7 @@ export function SectionCard(props: SectionCardProps) {
             🎙 {card.takes}
           </button>
         )}
-        {unset && (
+        {unsetSettings(card).length > 0 && (
           <button
             type="button"
             className="chipbtn"
@@ -269,6 +326,57 @@ export function SectionCard(props: SectionCardProps) {
         )}
       </div>
     </section>
+  );
+}
+
+const own = (s: Setting<unknown>) => s.from === "section";
+
+/** What a card's "+ change" can give the section its own of. */
+export type SectionChange = "tempo" | "meter" | "swing" | "voicing" | "chords" | "bass";
+
+/** The settings the section plays the song's value for (what "+ change" offers). */
+export function unsetSettings(card: SectionCardView): SectionChange[] {
+  const settings: [SectionChange, Setting<unknown>][] =
+    card.kind === "song"
+      ? [
+          ["tempo", card.tempo],
+          ["meter", card.meter],
+          ["swing", card.swing],
+          ["voicing", card.voicing],
+          ["chords", card.sounds.chords],
+          ["bass", card.sounds.bass],
+        ]
+      : [
+          ["tempo", card.tempo],
+          ["chords", card.sounds.chords],
+          ["bass", card.sounds.bass],
+        ];
+  return settings.filter(([, s]) => !own(s)).map(([c]) => c);
+}
+
+/** A song section's chords, shown (the section editor edits them); the sounding one lit. */
+function SongTokens(props: {
+  card: Extract<SectionCardView, { kind: "song" }>;
+  sounding: number | undefined;
+}) {
+  const { card } = props;
+  if (card.tokens.length === 0) return <p className="muted">No chords yet.</p>;
+  return (
+    <div className="tokens" role="group" aria-label={`${card.name} chords`}>
+      {card.tokens.map((t, i) => (
+        <span
+          key={i}
+          className={cx("tok", t.bars > 1 && "w2", props.sounding === i && "playing")}
+          aria-label={`${t.numeral} ${t.name}${t.length ? `, ${t.length}` : ""}`}
+        >
+          <span className="n">
+            {t.numeral}
+            {t.length && ` · ${t.length}`}
+          </span>
+          <span className="c">{t.name}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 

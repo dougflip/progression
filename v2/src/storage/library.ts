@@ -5,7 +5,8 @@
  * deletes a doc's take audio around these calls (`storage/itemAudio.ts`).
  */
 
-import { addTake } from "../core/looper";
+import { duplicateSection } from "../core/edit";
+import { addTake, type TakeCopy } from "../core/looper";
 import { DEFAULT_PRACTICE } from "../core/settings";
 import type {
   BackingTrack,
@@ -112,6 +113,30 @@ function applyEdit(item: R<LibraryItem>, edit: ItemEdit, now: number): LibraryIt
 }
 
 /** Whether loading a starter would lose edits (the UI confirms first). */
+/**
+ * A copy of a section (Duplicate) in item `itemId`, made once its takes' audio was
+ * copied (`takes`). It's made from the item's doc as it is now; a take with no copy
+ * is left out. If the item or the section is gone, nothing changes (the startup sweep
+ * removes the copied audio).
+ */
+export function addSectionCopy(
+  store: R<LibraryStore>,
+  copy: { itemId: ItemId; sectionId: SectionId; newId: SectionId; takes: readonly TakeCopy[] },
+  now: number,
+): LibraryStore {
+  const item = store.items.find((it) => it.id === copy.itemId);
+  if (!item || !item.doc.sections.some((s) => s.id === copy.sectionId)) {
+    return store as LibraryStore;
+  }
+  const { doc } = duplicateSection(
+    item.doc,
+    copy.sectionId,
+    copy.newId,
+    (from) => copy.takes.find((t) => t.from === from)?.to,
+  );
+  return editItem(store, item.id, { doc }, now);
+}
+
 export function starterNeedsConfirm(store: R<LibraryStore>): boolean {
   return scratchItem(store).state === "edited";
 }

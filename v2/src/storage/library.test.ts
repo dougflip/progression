@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { STARTERS } from "../app/starters";
 import { DEFAULT_PRACTICE } from "../core/settings";
-import { LibraryStore, type ItemId } from "../model/schema";
+import { LibraryStore, type ItemId, type SectionId, type TakeId } from "../model/schema";
 import { deepFreeze } from "../model/types";
 import { blankSong } from "../core/blank";
 import {
   addItem,
   addRecordedTake,
+  addSectionCopy,
   cleanTitle,
   composerTitle,
   copyTitle,
@@ -207,6 +208,29 @@ describe("recorded takes", () => {
     const next = addRecordedTake(start, { itemId: SCRATCH, sectionId: blues1, take }, 9);
     expect(scratchItem(next).state).toBe("edited");
     expect(starterNeedsConfirm(next)).toBe(true);
+  });
+
+  it("a duplicated section joins its item as it is now, with the copied takes", () => {
+    const withTake = addRecordedTake(start, { itemId: SAVED, sectionId: section, take }, 5);
+    const newId = "copy" as SectionId;
+    const next = addSectionCopy(
+      withTake,
+      {
+        itemId: SAVED,
+        sectionId: section,
+        newId,
+        takes: [{ from: "t1" as TakeId, to: "t-copy" as TakeId }],
+      },
+      9,
+    );
+    const doc = next.items.find((it) => it.id === SAVED)!.doc;
+    const copy = doc.sections.find((s) => s.id === newId)!;
+    expect(copy.loops?.map((t) => t.id)).toEqual(["t-copy"]);
+    expect(LibraryStore.safeParse(next).success).toBe(true);
+    // Gone: nothing changes.
+    expect(
+      addSectionCopy(start, { itemId: SAVED, sectionId: "gone" as never, newId, takes: [] }, 9),
+    ).toBe(start);
   });
 
   it("are dropped when the item or the section is gone", () => {

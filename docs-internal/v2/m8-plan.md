@@ -75,7 +75,7 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 | 3   | Library, links, import, Share                  | done        |
 | 4   | Studio: backing-track editing                  | done        |
 | 5   | Loops                                          | done        |
-| 6   | Composer (may split: overview, section editor) | not started |
+| 6   | Composer: 6a studio for songs, 6b editor       | 6a done     |
 | 7   | Polish: review, e2e gaps, `docs.html`, version | not started |
 
 ### 1. Mockup sync (done)
@@ -379,7 +379,85 @@ The looper's wiring then goes in its own module beside `appEngine.ts` (e.g. `app
 
 ### 6. Composer
 
-Brief written after chunk 5. Direction A's studio "section" view (grid, tools, inspector) is the starting point. It must cover 10 drum lanes, any meter, every bass pitch kind, Regenerate, instruments and section settings. Expect to split it into two PRs.
+Editing a `Song` note by note: the studio for songs (6a), then the section editor (6b). Direction A's studio "section" view (`a-stage.html`: section; grid, tools, inspector) is the look. Two PRs.
+
+**Read first**
+
+- **Data:** the schema's `Section` holds `bars`, `overrides`, `chords`, `drums`, `parts`, `loops` and `seed`.
+  - `chords` are `ChordEvent`s in ticks (PPQ 48), sorted and non-overlapping, with gaps for no chord.
+  - `drums` are `DrumHits` (instrument → ticks), 10 instruments.
+  - `parts` are monophonic notes with a `Pitch`: chordTone, scaleDegree or chromatic.
+  - The cross-field rules are in `checkSection`.
+- **Core:** `regenerateSection` (all parts from a seed). 4a/4b's `core/edit.ts` and `core/view.ts` functions, many written for `BackingTrack` only.
+- **From chunk 5:**
+  - Use `showSection` (`core/transport.ts`) for putting a section on stage.
+  - Opening another item must stop playback and go back to whole-song scope (`leaveItem` in `App.tsx`), because the engine keeps its scope across `stop()`.
+  - **First commit:** route every way of opening an item through one function. `addIncoming` repeats `switchTo`'s steps today. A new path can't then forget `leaveItem`.
+
+**Decided (with the user)**
+
+- **Meter change:** the section keeps its bars. Chords, hits and notes past a bar's new end are dropped, after an inline confirm that says what will be lost. A pure core function returns the new section and what it dropped, so the confirm can name it.
+- **"Start over from… ▾"** on the drum part and the bass part opens the 4a groove picker and regenerates **only that part** of the section from the pick. Chords and the other part stay. This needs a new pure core function next to `regenerateSection`, and it records the pick in the section's `seed`. It replaces "Swap groove", which isn't built.
+- **The section editor loops its section:** opening it loops that section (the Loops tab's section loop). **Done** goes back to the whole song.
+- **Swing:** Straight / Light (0.33) / Heavy (0.66), defined once in core, plus a slider for anything else. A value that isn't a preset shows as a percentage.
+- **The song's default meter and swing** are chips on a song's song row (coordinator's call; there's no other song-level place).
+
+**6a result (done).** Built:
+
+- First commit: every way of opening an item goes through `openWith` in `App.tsx` (stops playback and leaves a section loop, or carries on for Keep).
+- Core: `core/time.ts` (`METERS`, `meterChoices`, `meterText`, `SWING_PRESETS`, `swingText`, `remeterSection` with a typed `Cut`). `core/edit.ts`: the section functions take either doc kind (`DocOf<D>` keeps the input's kind): `renameSection`, `addSection` (songs: empty, 4 bars), `duplicateSection` (new), `deleteSection`, `setSectionTempo`, `setSectionSound` and `setSound` (songs may pick custom patches; backing tracks throw on one). Songs only: `setSongMeter` / `setSectionMeter` (return `{ song, cuts }`), `setSwing`, `setSectionSwing`, `setSectionVoicing`. `core/view.ts`: `SectionCardView` is a union on `kind` (song cards: tokens from `ChordEvent`s with a `length` text, meter, `ownMeter`, swing, voicing); `songRowView` adds a song's meter and swing; `soundOptions`. `core/sounds.ts`: `soundLabel`. `storage/library.ts`: `addSectionCopy`. `copyTakeAudio` now removes only the copies it made on a failure (an item that owns other audio keeps it). `app/appLibrary.ts`: `copySectionAudio`.
+- UI: one `SectionCard` for both kinds (song tokens are shown, not buttons; ⋯ → Duplicate), `Sections` without the keypad dock or Open in composer for songs (a "note by note comes next" line). `StudioSheets.tsx`: `MeterSheet` (common meters, inline confirm naming the cut via `meterCutText`), `SwingSheet` (presets + 0–100 % slider), `VoicingSheet` and `SoundSheet` take a section; "+ change" offers tempo, meter, swing, voicing and sounds for songs.
+- Decided with the user: a meter change keeps each bar's place (a 4/4 → 3/4 change drops beat 4 of every bar, not the section's tail); Duplicate puts "‹name› copy" right after the original and not in the song order.
+- Deviation: Duplicate is offered on backing-track cards too (same function).
+
+**6a brief as written**
+
+- **Song row** for songs adds the meter and swing chips (with sheets), next to key, tempo, voicing and sounds. Sounds for songs also list the song's custom patches by name; picking one is fine, but editing patches isn't in scope.
+- **Section cards** for songs:
+  - name, bars and meter when it differs
+  - the chords as tokens (numeral and name in the key, from `ChordEvent`s; the sounding one lit)
+  - overrides: tempo, meter, swing, voicing, sounds, with the accent outline and "Song default (value)"
+  - 🎙 N
+  - ⋯: Rename, Duplicate (new id, takes copied as in chunk 3), Delete (same confirm as 4b)
+  - Tapping a card opens the section editor (6b; until then nothing, or a "coming next" line).
+- **Song order and + Section** work for songs too. + Section adds an empty section in the song meter, 4 bars.
+- **Generalise rather than fork.** Make 4b's section functions take a `Doc` where the logic is the same (rename, delete, order, tempo, sound), with a `switch` on `kind` where it isn't. One card component, with a song variant of its view data.
+
+**6b: the section editor**
+
+Know from 6a: `setSectionMeter` / `remeterSection` and the swing presets are built, as is the meter sheet's confirm (`MeterSheet`, `meterCutText`). The section editor's ⚙ can open the studio's section sheets (`StudioSheet` with `section`). Song cards don't open the editor yet: wire the tap (and replace the "comes next" line in `Studio.tsx`).
+
+- **Header:**
+  - the mini player, showing "Chorus (looping)" and a ● marker while recording (closes open question 5)
+  - the section name, bars, meter, ⚙ (the card's settings) and Done
+- **Grid** (horizontal scroll, one bar per screen width on a phone):
+  - a bar ruler
+  - a **Chords** lane: blocks with numeral and name, tap to select
+  - the **Drums** group: the 10 instruments as lanes, the common five first and the rest under "more"
+  - the **Bass** group: a notes lane
+  - a **🎙 Loops** lane: the takes as bars; tapping one opens the ⚙ Loops tab
+  - The playhead follows the engine.
+  - Each part's group header says where it came from ("from Rock busy · edited", from `seed` and whether it was changed) and has "Start over from… ▾".
+- **Tools:** ✎ Draw and ⌫ Erase. **Grid:** ⅛, 1/16 and ⅛ triplet. A hit off the current grid shows in the cell it starts in, and tapping that cell clears it (as before). Select / copy-paste is out of scope.
+- **Inspector** for the selection:
+  - **chord:** the 4b keypad, start, length, Delete
+  - **bass note:** pitch kind (chord tone / scale degree / chromatic) with its value, octave, length, Delete
+  - **drum hit:** Delete
+- **Undo:** ↶ undoes the editor's last edit, from a stack of docs that lasts while the editor is open. Autosave still saves every edit.
+- **Pure, tested core:** add or remove hits, add, move and resize chords and notes (keeping `checkSection`'s rules), set the meter (with the dropped list), regenerate one part, swing presets. Use the same draft and typed-problem pattern as `setProgression` where an edit can fail. The grid's view data (cells, blocks, labels) comes from a view function; the components draw it.
+- **Bars:** change a section's bars (longer adds empty bars; shorter drops content and confirms like the meter, and is refused below a take's length as in 4b).
+
+**Tests:** unit tests for every core edit, including meter and bar cuts, part regeneration, swing presets and the grid view. Component tests for the song cards, the grid and the inspector. e2e:
+
+1. New song → add a section → draw a kick and a bass note → hear it (the stage shows the chords).
+2. Open in composer → start the drums over from another groove; the bass is unchanged.
+3. Change the meter to 3/4 with the confirm.
+4. Undo.
+5. Done returns to the whole song.
+
+Listen checks for the user, phone and laptop.
+
+**Out of scope:** custom patch editing, select / copy-paste, time-stretch, and take offsets.
 
 ### 7. Polish
 
@@ -389,11 +467,6 @@ A whole-app pass against the checklist, the e2e flows still missing, `docs.html`
 
 Add questions found during a chunk here, with the chunk number.
 
-- (1) Where is a song's default meter edited? (chunk 6)
-- (1) Changing a section's meter keeps its bars and cuts anything past the new end (mockup). Rescale instead, or confirm first? (chunk 6)
-- (1) Swing presets (Straight / Light 0.33 / Heavy 0.66) exist only in the mockup; any other value shows as a percentage. Define them in code, or use a slider? (chunk 6)
-- (1) "Swap groove" (new drums and bass, chords kept) isn't built; core only has Regenerate. The groove picker (chunk 4a) may replace it. (chunk 6)
-- (1) Drum cells show triplet hits in the 16th they start in; tapping such a cell clears every hit in it. The 4a groove drawing does the same (no built-in style has such hits yet). (chunk 6)
 - (2) The custom-key picker offers 12 keys (C Db D Eb E F F# G Ab A Bb B) plus any other spelling already in the list; the key sheet offers all 17. Enough?
 - (2) Long sections (12+ chords) make several rows of tiles; on a phone the road and dock may need the page to scroll. Page or shrink tiles? Decide in chunk 7 with real songs.
 - (3) Library rows show Duplicate and Delete all the time. Move them into a ⋯ menu if the list feels busy on a phone. (chunk 7)
@@ -402,6 +475,8 @@ Add questions found during a chunk here, with the chunk number.
 - (4b) On a phone the docked keypad (about 250 px) can cover the selected token near the bottom of the page; scroll it into view if that's a problem. (chunk 7)
 - (4b) Keypad edits that fail (too long, shorter than a recording) show the problem on the card, not in the keypad. (chunk 7)
 - (4b) Drag to reorder the song order on laptop (optional in the brief) isn't built. (chunk 7)
-- (5) The studio's mini player doesn't show that the looper is recording; only the stage does. Add it if recording from a card feels blind. (chunk 6)
+- (6a) Song cards show the chords but not the gaps between them (a bar with no chord). The 6b grid shows them; add a gap token if the cards mislead. (chunk 7)
+- (6a) The song row's meter and swing chips have no icon ("4/4", "Straight"). Tune the words on a phone. (chunk 7)
+- (6a) The meter confirm counts what's dropped, not chords or notes that get shorter. (chunk 7)
 - (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (chunk 7)
 - (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (chunk 7)

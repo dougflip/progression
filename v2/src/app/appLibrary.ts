@@ -5,10 +5,10 @@
  * never names audio that failed to copy.
  */
 
-import { copyTakes, docTakeIds } from "../core/looper";
+import { copyTakes, docTakeIds, type TakeCopy } from "../core/looper";
 import type { Doc, ItemId, LibraryStore, TakeId } from "../model/schema";
 import { randomId, type DeepReadonly } from "../model/types";
-import { copyTakeAudio } from "../storage/itemAudio";
+import { copyTakeAudio, type CopyResult } from "../storage/itemAudio";
 import { openLoopStore, type StoreError } from "../storage/loopStore";
 
 type R<T> = DeepReadonly<T>;
@@ -51,4 +51,14 @@ export function deleteTakeAudio(ids: readonly TakeId[]): void {
     void loopStore.delete(id).then((r) => {
       if (!r.ok) console.warn("library: couldn't delete a recording", r.error);
     });
+}
+
+/** Copies a duplicated section's take audio, owned by `itemId` (its doc names the copies after). */
+export async function copySectionAudio(
+  copies: readonly TakeCopy[],
+  itemId: ItemId,
+): Promise<CopyResult> {
+  if (copies.length === 0) return { ok: true };
+  await swept;
+  return copyTakeAudio(loopStore, copies, itemId);
 }
