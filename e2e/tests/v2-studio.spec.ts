@@ -318,7 +318,7 @@ test("v2 studio - a song's meter: 3/4 after a confirm that names what's lost", a
   const sheet = page.getByRole("dialog", { name: "Meter" });
   await sheet.getByRole("button", { name: "3/4" }).click();
   const confirm = sheet.getByRole("group", { name: "Confirm meter" });
-  await expect(confirm).toContainText(/3\/4 drops .* from the end of each bar in “A”/);
+  await expect(confirm).toContainText(/3\/4 drops .* at the end of each bar in “A”/);
   // Nothing changes until it's confirmed.
   expect((await savedDoc(page)).defaults).toMatchObject({ meter: { beatsPerBar: 4 } });
   await confirm.getByRole("button", { name: "Change to 3/4" }).click();
