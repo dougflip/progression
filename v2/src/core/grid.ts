@@ -20,7 +20,7 @@ import {
 import type { DeepReadonly } from "../model/types";
 import type { GroovePart } from "./generate";
 import { formatNumeral } from "./numerals";
-import { partOrigin, sectionLength, type PartOrigin } from "./sectionEdit";
+import { partOrigin, sectionLength, type ChordHarmony, type PartOrigin } from "./sectionEdit";
 import { effectiveSettings, findSection } from "./settings";
 import { chordName, noteNameText, pcName, keyAccidentals, spellStep } from "./spelling";
 import type { Styles } from "./styles";
@@ -175,6 +175,7 @@ export interface TakeLaneView {
 }
 
 export interface GridView {
+  name: string;
   bars: number;
   meter: R<Meter>;
   grid: GridKind;
@@ -225,6 +226,7 @@ export function gridView(
   const has = (d: DrumInstrument) => (section.drums[d]?.length ?? 0) > 0;
 
   return {
+    name: section.name,
     bars: section.bars,
     meter,
     grid,
@@ -271,16 +273,25 @@ export function gridView(
 // The inspector
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The selected chord: its name, place and length, and the steps it can take. */
+/**
+ * Where one grid step takes the selection: ◀ ▶ a new start, − + a new length, in
+ * ticks. Undefined: that step doesn't fit.
+ */
+export interface StepTargets {
+  earlier: number | undefined;
+  later: number | undefined;
+  shorter: number | undefined;
+  longer: number | undefined;
+}
+
+/** The selected chord: its harmony, name, place and length, and the steps it can take. */
 export interface ChordInspectorView {
+  harmony: ChordHarmony;
   numeral: string;
   name: string;
   place: string;
   length: string;
-  canEarlier: boolean;
-  canLater: boolean;
-  canShorter: boolean;
-  canLonger: boolean;
+  steps: StepTargets;
 }
 
 /**
@@ -302,15 +313,23 @@ export function chordInspector(
   const prevEnd =
     index > 0 ? section.chords[index - 1]!.start + section.chords[index - 1]!.duration : 0;
   const nextStart = section.chords[index + 1]?.start ?? sectionLength(song, id);
+  const fits = c.start + c.duration + step <= nextStart;
   return {
+    harmony: {
+      root: structuredClone(c.root) as ChordHarmony["root"],
+      quality: c.quality,
+      ...(c.bass && { bass: structuredClone(c.bass) as NonNullable<ChordHarmony["bass"]> }),
+    },
     numeral: formatNumeral(c),
     name: chordName(c, key),
     place: placeText(c.start, meter),
     length: lengthText(c.duration, meter),
-    canEarlier: c.start - step >= prevEnd,
-    canLater: c.start + c.duration + step <= nextStart,
-    canShorter: c.duration - step > 0,
-    canLonger: c.start + c.duration + step <= nextStart,
+    steps: {
+      earlier: c.start - step >= prevEnd ? c.start - step : undefined,
+      later: fits ? c.start + step : undefined,
+      shorter: c.duration - step > 0 ? c.duration - step : undefined,
+      longer: fits ? c.duration + step : undefined,
+    },
   };
 }
 
@@ -321,10 +340,7 @@ export interface NoteInspectorView {
   octave: number;
   place: string;
   length: string;
-  canEarlier: boolean;
-  canLater: boolean;
-  canShorter: boolean;
-  canLonger: boolean;
+  steps: StepTargets;
   /** Chromatic notes 0–11 by name in the key, for the chromatic picker. */
   chromatic: string[];
   /** Scale degrees 1–7 by name in the key (natural). */
@@ -351,15 +367,33 @@ export function noteInspector(
     octave: n.pitch.octave ?? 0,
     place: placeText(n.start, meter),
     length: lengthText(n.duration, meter),
-    canEarlier: n.start - step >= 0 && !taken(n.start - step),
-    canLater: n.start + step < length && !taken(n.start + step),
-    canShorter: n.duration - step > 0,
-    canLonger: n.start + n.duration + step <= length,
+    steps: {
+      earlier: n.start - step >= 0 && !taken(n.start - step) ? n.start - step : undefined,
+      later: n.start + step < length && !taken(n.start + step) ? n.start + step : undefined,
+      shorter: n.duration - step > 0 ? n.duration - step : undefined,
+      longer: n.start + n.duration + step <= length ? n.duration + step : undefined,
+    },
     chromatic: Array.from({ length: 12 }, (_, s) => chromaticName(s, key)),
     degrees: ([1, 2, 3, 4, 5, 6, 7] as const).map((degree) =>
       noteNameText(spellStep(key, { degree })),
     ),
   };
+}
+
+/**
+ * Where the grid should scroll to keep the playhead in view, in cells: undefined while
+ * it's in view (cells `first` to `first + visible`), else the start of its bar (or the
+ * playhead's own cell when less than a bar fits), so the grid turns a page at a time.
+ */
+export function followCell(
+  playhead: number,
+  first: number,
+  visible: number,
+  cellsPerBar: number,
+): number | undefined {
+  if (playhead >= first && playhead < first + visible) return undefined;
+  const barStart = Math.floor(playhead / cellsPerBar) * cellsPerBar;
+  return playhead < barStart + visible ? barStart : Math.floor(playhead);
 }
 
 /** Where the playhead is, in cells: bar `bar` (0-based, in the section), beat `beat` (0-based). */

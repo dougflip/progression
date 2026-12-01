@@ -33,8 +33,7 @@ import {
 } from "../core/edit";
 import { generateSong, type GroovePart } from "../core/generate";
 import { sectionTakes, type TakeCopy } from "../core/looper";
-import { regeneratePart, seedGroove, setSectionBars } from "../core/sectionEdit";
-import { findSection } from "../core/settings";
+import { regeneratePart, seedPartGroove, setSectionBars } from "../core/sectionEdit";
 import { soundName } from "../core/sounds";
 import { STYLES } from "../core/styles";
 import { meterText, swingText } from "../core/time";
@@ -466,13 +465,12 @@ export function StudioSheets(props: {
       const card = songCardOf(sheet.section);
       if (!song || !card) return null;
       const { part } = sheet;
-      const seed = findSection(song, card.id).seed;
       const other = part === "drums" ? "bass" : "drums";
       return (
         <GroovePicker
           part={part}
           options={grooveOptions(part, STYLES)}
-          current={seed && seedGroove(seed, part)}
+          current={seedPartGroove(song, card.id, part)}
           title={`Start over · ${card.name}`}
           foot={`Picking one replaces the ${part} in “${card.name}”. The chords and the ${other} stay. ↶ Undo brings it back.`}
           onPart={(p) => openSheet({ kind: "startOver", part: p, section: card.id })}

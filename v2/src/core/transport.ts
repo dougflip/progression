@@ -13,7 +13,7 @@
 
 import type { Song } from "../model/schema";
 import type { DeepReadonly } from "../model/types";
-import type { EngineSource, PlayScope, Position, Transport } from "../model/runtime";
+import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
 import { sectionIdAt } from "./schedule";
 import { findSection, lapKeys } from "./settings";
 
@@ -120,4 +120,39 @@ export function showSection(
   }
   const arrIdx = song.arrangement.indexOf(sectionId as Song["arrangement"][number]);
   return arrIdx < 0 ? { kind: "loop" } : { kind: "jump", arrIdx };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Taps: a tap queues a jump; tapping what's already queued cancels it
+// ─────────────────────────────────────────────────────────────────────────────
+
+const queued = (transport: Transport) =>
+  transport.status === "playing" ? transport.jump : undefined;
+
+/**
+ * Tapping a chord (in arrangement entry `arrIdx`, on bar `bar`): a chord jump to it,
+ * or undefined (no jump) when that chord is the one already queued.
+ */
+export function chordTap(
+  transport: Transport,
+  arrIdx: number,
+  bar: number,
+  chordIndex: number,
+): Jump | undefined {
+  const j = queued(transport);
+  return j?.kind === "chord" && j.chordIndex === chordIndex && j.arrIdx === arrIdx
+    ? undefined
+    : { kind: "chord", arrIdx, bar, chordIndex };
+}
+
+/** Tapping an arrangement entry: a section jump to it, or undefined when it's already queued. */
+export function sectionTap(transport: Transport, arrIdx: number): Jump | undefined {
+  const j = queued(transport);
+  return j?.kind === "section" && j.arrIdx === arrIdx ? undefined : { kind: "section", arrIdx };
+}
+
+/** Tapping a key in the KEY strip: a key jump to lap `lap`, or undefined when it's already queued. */
+export function keyTap(transport: Transport, lap: number): number | undefined {
+  const q = transport.status === "playing" ? transport.keyJump : undefined;
+  return q === lap ? undefined : lap;
 }

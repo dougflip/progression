@@ -98,8 +98,10 @@ a {
   color: var(--now);
 }
 
+/* Touch targets are at least 44 px (the consistency checklist). */
 .chipbtn {
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   border: 1px solid var(--line);
   background: var(--surface-2);
   border-radius: 999px;
@@ -189,7 +191,6 @@ a {
 .banner .chipbtn {
   display: block;
   margin: 0.5rem 0 0 auto;
-  min-height: 36px;
   color: var(--text);
 }
 .errs {
@@ -1046,6 +1047,16 @@ textarea.text {
   color: var(--text-3);
   font-size: 1.3rem;
 }
+/* A stretch with no chord (song cards). Not dashed: dashed means "going here instead". */
+.tok.gap {
+  background: none;
+  border-color: var(--line);
+}
+.tok.gap .c {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--text-3);
+}
 .caret {
   width: 2px;
   align-self: stretch;
@@ -1072,6 +1083,9 @@ textarea.text {
   margin: 0 0 0.6rem;
   font-size: 0.82rem;
   color: var(--danger);
+}
+.kp-problem {
+  margin: 0.4rem 0 0;
 }
 .sec-problem ul {
   margin: 0.2rem 0;
@@ -1104,8 +1118,10 @@ textarea.text {
 .rc {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
   min-height: 44px;
+  min-width: 44px;
   padding: 0.45rem 0.7rem;
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--c) 22%, var(--surface));
@@ -1201,7 +1217,6 @@ textarea.text {
   white-space: nowrap;
 }
 .kp-head .kp-small {
-  min-height: 36px;
   padding: 0.25rem 0.6rem;
   font-size: 0.75rem;
 }
@@ -1281,7 +1296,9 @@ textarea.text {
   align-items: center;
 }
 .tools .seg button {
-  height: 2.5rem;
+  flex: none;
+  height: 2.75rem;
+  min-width: 44px;
   padding: 0 0.7rem;
   white-space: nowrap;
 }
@@ -1441,7 +1458,7 @@ textarea.text {
   padding-left: 0.4rem;
 }
 .g-morerow {
-  height: 40px;
+  height: 44px;
 }
 .g-more {
   position: sticky;
@@ -1451,7 +1468,7 @@ textarea.text {
   color: var(--text-2);
   font-size: 0.75rem;
   padding: 0 0.6rem;
-  min-height: 40px;
+  min-height: 44px;
   white-space: nowrap;
 }
 .grid.erasing .g-cell:not(.hit),
@@ -1495,9 +1512,11 @@ textarea.text {
   margin: 0.6rem 0;
   font-size: 0.8rem;
 }
-.insp-steps .chipbtn {
-  min-width: 44px;
-  min-height: 44px;
+.insp-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 .insp-steps output {
   min-width: 2rem;
@@ -1508,6 +1527,18 @@ textarea.text {
 }
 .kp-row.chrom {
   grid-template-columns: repeat(6, 1fr);
+}
+/* On a phone the inspector runs edge to edge, so its 7-key rows keep 44 px keys. */
+@media (max-width: 599px) {
+  .insp {
+    margin-inline: -1.1rem;
+    border-inline: 0;
+    border-radius: 0;
+    padding-inline: 0.5rem;
+  }
+  .insp .kp-row {
+    gap: 0.25rem;
+  }
 }
 @media (min-width: 900px) {
   .st-body.ed-body {

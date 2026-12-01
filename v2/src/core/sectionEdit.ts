@@ -32,7 +32,7 @@ import { MAX_TOKEN_BARS } from "./numerals";
 import { effectiveSettings, findSection } from "./settings";
 import type { Styles } from "./styles";
 import { MINORISH } from "./theory";
-import type { Cut } from "./time";
+import { emptyCut, type Cut } from "./time";
 
 type R<T> = DeepReadonly<T>;
 
@@ -329,8 +329,8 @@ export type BarsChange = { ok: true; song: Song; cut: Cut } | { ok: false; probl
 
 /**
  * The section with `bars` bars. Longer adds empty bars at the end. Shorter drops
- * the chords, hits and notes that start past the new end (`cut` counts them, so the
- * UI can confirm first), and a chord that ran past it ends there. It can't be made
+ * the chords, hits and notes that start past the new end, and a chord that ran past
+ * it ends there (`cut` counts both, so the UI can confirm first). It can't be made
  * shorter than one of its recordings.
  */
 export function setSectionBars(song: R<Song>, id: SectionId, bars: number): BarsChange {
@@ -342,13 +342,14 @@ export function setSectionBars(song: R<Song>, id: SectionId, bars: number): Bars
   if (bars < takeBars) return { ok: false, problem: { kind: "shorterThanTake", takeBars } };
 
   const end = bars * barLength(effectiveSettings(song, id).meter);
-  const cut: Cut = { chords: 0, hits: 0, notes: 0 };
+  const cut = emptyCut();
   const next = withSection(song, id, (s) => {
     const chords = s.chords.flatMap((c) => {
       if (c.start >= end) {
         cut.chords++;
         return [];
       }
+      if (c.start + c.duration > end) cut.shortChords++;
       return [{ ...c, duration: Math.min(c.duration, end - c.start) }];
     });
     const bass = s.parts.bass.filter((n) => n.start < end);
@@ -463,20 +464,42 @@ export function seedProgression(section: R<Section>, meter: R<Meter>): string {
   return tokens.map((t) => (t.bars === 1 ? t.text : `${t.text}:${t.bars}`)).join(" ");
 }
 
-/** `seed` with `part` playing `groove`. A part's own style is kept only when it differs. */
+/**
+ * `seed` with `part` playing `groove`. A part's own style is kept only when it differs,
+ * and `part` joins the parts the seed covers (dropped once it covers both).
+ */
 function withPartGroove(seed: R<SectionSeed>, part: GroovePart, groove: PartGroove): SectionSeed {
   const next = structuredClone(seed) as SectionSeed;
   next[part] = groove.variant;
   const key = part === "drums" ? "drumsStyle" : "bassStyle";
   if (groove.style.id === next.style.id) delete next[key];
   else next[key] = { ...groove.style };
+  if (next.parts && !next.parts.includes(part)) delete next.parts; // two parts: both
   return next;
 }
 
 /**
+ * The groove the section's seed gives `part`, if the seed made that part: what the
+ * Start over picker marks as the current one.
+ */
+export function seedPartGroove(
+  song: R<Song>,
+  id: SectionId,
+  part: GroovePart,
+): PartGroove | undefined {
+  const seed = findSection(song, id).seed;
+  return seed && seedCovers(seed, part) ? seedGroove(seed, part) : undefined;
+}
+
+/** Whether `seed`'s groove made `part` (a seed without `parts` made both). */
+export const seedCovers = (seed: R<SectionSeed>, part: GroovePart): boolean =>
+  seed.parts?.includes(part) ?? true;
+
+/**
  * "Start over from…": one part of a section (drums or bass) made again from a
  * groove; the chords and the other part stay. The pick is recorded in the section's
- * seed (a section without one gets one, its progression from its chords).
+ * seed. A section without one gets one, its progression from its chords, that covers
+ * only this part (the other stays its own).
  */
 export function regeneratePart(
   song: R<Song>,
@@ -496,6 +519,7 @@ export function regeneratePart(
           style: { ...groove.style },
           drums: groove.variant,
           bass: groove.variant,
+          parts: [part],
         };
     return "drums" in made
       ? { ...s, drums: made.drums, seed }
@@ -509,7 +533,7 @@ export type PartOrigin =
   | { kind: "empty" }
   /** From the seed's groove; `edited` when it no longer matches what that groove plays. */
   | { kind: "groove"; groove: PartGroove; edited: boolean }
-  /** Written note by note (no seed). */
+  /** Written note by note (no seed, or a seed that didn't make this part). */
   | { kind: "own" };
 
 export function partOrigin(
@@ -522,7 +546,7 @@ export function partOrigin(
   const current = part === "drums" ? s.drums : s.parts.bass;
   const empty = part === "drums" ? Object.keys(s.drums).length === 0 : s.parts.bass.length === 0;
   if (empty) return { kind: "empty" };
-  if (!s.seed) return { kind: "own" };
+  if (!s.seed || !seedCovers(s.seed, part)) return { kind: "own" };
   const groove = seedGroove(s.seed, part);
   const made = partFromGroove(s, effectiveSettings(song, id).meter, part, groove, styles);
   const fresh = "drums" in made ? made.drums : made.bass;

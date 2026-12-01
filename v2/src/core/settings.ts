@@ -1,6 +1,7 @@
 /** Resolved settings and keys: what a section actually plays with. */
 
 import type {
+  Doc,
   InstrumentMap,
   KeyName,
   Practice,
@@ -31,6 +32,10 @@ export function findSection(song: R<Song>, sectionId: SectionId): R<Section> {
   if (!section) throw new Error(`no section with id "${sectionId}"`);
   return section;
 }
+
+/** Whether the doc has section `sectionId` (an editor's section may have been deleted). */
+export const hasSection = (doc: R<Doc>, sectionId: SectionId): boolean =>
+  (doc.sections as readonly { id: SectionId }[]).some((s) => s.id === sectionId);
 
 /** Section override ?? song default, per setting. */
 export function effectiveSettings(song: R<Song>, sectionId: SectionId): R<EffectiveSettings> {

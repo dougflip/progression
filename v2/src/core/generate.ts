@@ -43,7 +43,8 @@ interface PartStyles {
   bassStyle?: R<StyleRef> | undefined;
 }
 
-export type GroovePart = "drums" | "bass";
+export type { GroovePart } from "../model/schema";
+import type { GroovePart } from "../model/schema";
 
 /** One part's own style field on `on`, if it sets one: `drumsStyle` / `bassStyle`, else `style`. */
 export function ownPartStyle(on: R<PartStyles>, part: GroovePart): R<StyleRef> | undefined {
@@ -135,8 +136,14 @@ export function buildSection(
     drums,
     parts: { bass },
     loops: [],
-    seed: structuredClone(seed) as SectionSeed,
+    seed: wholeSeed(seed),
   };
+}
+
+/** `seed` as one that made every part (as a section built from it has). */
+function wholeSeed(seed: R<SectionSeed>): SectionSeed {
+  const { parts: _parts, ...whole } = structuredClone(seed) as SectionSeed;
+  return whole;
 }
 
 const cache = new WeakMap<object, WeakMap<object, Song>>();

@@ -110,3 +110,55 @@ test("v2 stage - changing the key is saved", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "Change key" })).toHaveText("G");
 });
+
+/** The page's background colour. */
+const background = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+test("v2 stage - the light theme is saved and every screen uses it", async ({ page }) => {
+  await page.goto(V2);
+  const dark = await background(page);
+  await openSettings(page, "App");
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await closeSheet(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const light = await background(page);
+  expect(light).not.toBe(dark);
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  // The studio and the section editor are drawn on the same light background.
+  await page.getByRole("button", { name: "Edit" }).click();
+  expect(await background(page)).toBe(light);
+  await page.getByRole("button", { name: "Open in composer" }).click();
+  await page.getByRole("button", { name: "Edit A" }).click();
+  await expect(page.getByRole("button", { name: "Settings for A" })).toBeVisible();
+  expect(await background(page)).toBe(light);
+});
+
+test("v2 stage - no screen is wider than the window", async ({ page }) => {
+  const fits = async (where: string) =>
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      where,
+    ).toBe(true);
+  await page.goto(V2);
+  await fits("stage");
+  await page.locator(".s-title").click();
+  await fits("library");
+  await closeSheet(page);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await fits("settings");
+  await closeSheet(page);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await fits("studio");
+  await page.locator(".tok").first().click();
+  await fits("keypad");
+  await page
+    .getByRole("group", { name: "Chord keypad" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  await page.getByRole("button", { name: "Open in composer" }).click();
+  await page.getByRole("button", { name: "Edit A" }).click();
+  await fits("section editor");
+});

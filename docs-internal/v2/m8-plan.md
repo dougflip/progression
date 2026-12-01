@@ -68,15 +68,15 @@ Every chunk keeps to these. The coordinator checks them between chunks.
 
 ## Chunks
 
-| #   | Chunk                                    | Status      |
-| --- | ---------------------------------------- | ----------- |
-| 1   | Mockup sync                              | done        |
-| 2   | Skeleton + the stage                     | done        |
-| 3   | Library, links, import, Share            | done        |
-| 4   | Studio: backing-track editing            | done        |
-| 5   | Loops                                    | done        |
-| 6   | Composer: 6a studio for songs, 6b editor | done        |
-| 7   | Polish: checklist audit, fixes, e2e gaps | brief ready |
+| #   | Chunk                                    | Status |
+| --- | ---------------------------------------- | ------ |
+| 1   | Mockup sync                              | done   |
+| 2   | Skeleton + the stage                     | done   |
+| 3   | Library, links, import, Share            | done   |
+| 4   | Studio: backing-track editing            | done   |
+| 5   | Loops                                    | done   |
+| 6   | Composer: 6a studio for songs, 6b editor | done   |
+| 7   | Polish: checklist audit, fixes, e2e gaps | done   |
 
 ### 1. Mockup sync (done)
 
@@ -475,7 +475,22 @@ Listen checks for the user, phone and laptop.
 
 **Out of scope:** custom patch editing, select / copy-paste, time-stretch, and take offsets.
 
-### 7. Polish
+### 7. Polish (done)
+
+**Result.** Built:
+
+- Core: `SectionSeed.parts?` (additive; decided with the user): a seed made by Start over on a section without one covers only that part, so the other stays "your own" (`regeneratePart`, `partOrigin`, `seedCovers`, `seedPartGroove`; `generateSong` never writes it). `Cut` counts what gets shorter (`shortChords`, `shortNotes`) in `remeterSection` and `setSectionBars`, and `meterCutText` / `barsCutText` say it. Song cards have gap tokens (`SongTokenView`). The inspector views give the harmony and each step's target (`StepTargets`). `followCell` (grid), `chordTap` / `sectionTap` / `keyTap` (transport), `hasSection` (settings).
+- UI: `editProblemText`, shown above the grid. The grid follows the playhead a bar at a time and holds for 3 s after a scroll or tap on it (decided with the user). The keypad shows a failed press's problem, and on a phone the selected chord scrolls up above it. Touch targets 44 px (chips, tabs, the editor's tools, song order chips, "+ more"); the inspector runs edge to edge on a phone so its keypad keys stay 44 px.
+- Split, no behaviour change: `SectionEditor.tsx` → `SectionGrid.tsx`, `SectionInspector.tsx`; `App.tsx` → `appStartup.ts`, `appLibraryActions.ts`.
+- e2e: light theme saved and used by the studio and editor; no screen wider than the window; a take survives Keep and Open in composer with its own audio; Start over on a section you wrote; gap tokens. Already covered before: every spec runs on a phone viewport (Pixel 5) too, and a shared link carrying practice (`v2-library`).
+
+**Audit** (stage, ⚙ tabs, library, share, studio for both kinds, section editor; 360 px, dark and light):
+
+- Fixed: the edit-problem gap; touch targets under 44 px; the inspector's steps wrapping mid-group at 360 px; the grid's tool buttons overflowing; a notice ("… is a new song in your library") staying up after opening another item; App's tap-to-cancel rules and section lookup (now core); `appStudio`'s seed lookup for Start over (now `seedPartGroove`).
+- Checked, nothing to fix: no browser `confirm()`/`alert()` outside the bench; every typed problem has one exhaustive text switch; the empty library, an empty song, an empty section and no takes say what to do; no page wider than 360 px; the light theme is readable on every screen; sound names all go through `soundName`.
+- Moved to UX notes (below), not fixed.
+
+**Brief as written**
 
 The last M8 chunk: make the first pass sound. **Fixes, not redesigns.** It covers a whole-app check against the consistency checklist, the fixes below, and e2e gaps. One PR, or two if the audit turns up a lot.
 
@@ -538,7 +553,10 @@ The last M8 chunk: make the first pass sound. **Fixes, not redesigns.** It cover
 
 The first pass ships every screen with a solid core behind it. Then UX passes rework one area at a time, each its own small chunk (brief, session, PR), starting from real use. Note anything that feels off while using the app here: one line each, with the area. Chunk sessions don't act on these unless their brief says so.
 
-- (none yet)
+- (editor) Grid cells are narrower than 44 px (a 1/16 cell is ~16 px on a phone); drawing needs care. Zoom, or ⅛ as the phone default?
+- (editor) Delete and ⌫ on a chord, and Erase, have no confirm; ↶ Undo covers them. The chord inspector has two deletes (Delete and the keypad's ⌫).
+- (editor) The mini player's "A (looping) · bar 3 → F" truncates at 360 px.
+- (⚙ drawer) The Practice tab borrows 🔁 (cycle) for practice as a whole, and the App tab ⚙ (settings).
 
 ## Open questions
 
@@ -555,5 +573,7 @@ Add questions found during a chunk here, with the chunk number. "(UX pass)" mean
 - (6b) A drawn chord is always the I; starting from the previous chord might be quicker. (UX pass)
 - (6b) On laptop the inspector sits under the grid, not in a side panel; the grid's bar is capped at 520 px. (UX pass)
 - (6b) The keypad's degree keys on a song chord work as in 4b (a degree gives its diatonic chord). Song chords never had a bars key, so length is only in the inspector. (UX pass)
+- (7) The grid follows the playhead a bar (page) at a time; scrolling smoothly under it might read better on a laptop. (UX pass)
+- (7) The Start over picker marks the seed's groove for a part the seed made (6b's report said no mark). Keep the mark, or drop it? (UX pass)
 - (5) A take's level is a 0–100 slider (gain 0–1); there's no boost above 1 or per-take timing nudge (`nudgeMs`, deferred in `data-model.md`). Decide after real overdubs. (UX pass)
 - (5) A take that finishes saving after its section was deleted is dropped (its audio waits for the startup sweep). Fine unless it shows up. (UX pass)

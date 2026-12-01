@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Section, type SectionId } from "../model/schema";
-import { meterChoices, meterText, remeterSection, swingText, SWING_PRESETS, METERS } from "./time";
+import {
+  isEmptyCut,
+  meterChoices,
+  meterText,
+  remeterSection,
+  swingText,
+  SWING_PRESETS,
+  METERS,
+} from "./time";
 
 const FOUR = { beatsPerBar: 4, beatUnit: 4 } as const;
 const THREE = { beatsPerBar: 3, beatUnit: 4 } as const;
@@ -50,9 +58,10 @@ describe("meter and swing names", () => {
 describe("remeterSection", () => {
   it("4/4 → 3/4: each bar keeps its place and loses beat 4", () => {
     const { section: s, cut } = remeterSection(section, FOUR, THREE);
-    expect(cut).toEqual({ chords: 0, hits: 2, notes: 1 });
+    expect(cut).toEqual({ chords: 0, hits: 2, notes: 1, shortChords: 1, shortNotes: 0 });
     expect(s.bars).toBe(2);
-    // The chord that filled bar 1 still does; the one into beat 4 ends at the bar line.
+    // The chord that filled bar 1 still does; the one into beat 4 ends at the bar line
+    // (counted as shorter).
     expect(s.chords.map((c) => [c.start, c.duration])).toEqual([
       [0, 144],
       [144, 144],
@@ -68,7 +77,7 @@ describe("remeterSection", () => {
   it("3/4 → 4/4: nothing is cut; chords that filled a bar stretch to fill it", () => {
     const three = remeterSection(section, FOUR, THREE).section;
     const { section: s, cut } = remeterSection(three, THREE, FOUR);
-    expect(cut).toEqual({ chords: 0, hits: 0, notes: 0 });
+    expect(isEmptyCut(cut)).toBe(true);
     expect(s.chords.map((c) => [c.start, c.duration])).toEqual([
       [0, 192],
       [192, 192],
@@ -86,7 +95,7 @@ describe("remeterSection", () => {
     });
     expect(remeterSection(late, FOUR, THREE).cut.chords).toBe(1);
     const same = remeterSection(remeterSection(section, FOUR, THREE).section, THREE, SIX_EIGHT);
-    expect(same.cut).toEqual({ chords: 0, hits: 0, notes: 0 });
+    expect(isEmptyCut(same.cut)).toBe(true);
   });
 
   it("never changes its input", () => {

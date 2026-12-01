@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { EngineSource, Jump, PlayScope, Position, Transport } from "../model/runtime";
 import { Song, type Advance, type Cycle } from "../model/schema";
 import { DEFAULT_PRACTICE } from "./settings";
-import { changeScope, clampPosition, nextPosition, showSection } from "./transport";
+import {
+  changeScope,
+  chordTap,
+  clampPosition,
+  keyTap,
+  nextPosition,
+  sectionTap,
+  showSection,
+} from "./transport";
 
 type Playing = Extract<Transport, { status: "playing" }>;
 
@@ -215,5 +223,36 @@ describe("showSection (a studio card's 🎙)", () => {
     expect(showSection(song, looping, "b")).toEqual({ kind: "none" });
     const notInSong = { ...song, arrangement: ["a"] } as unknown as typeof song;
     expect(showSection(notInSong, playing(0), "b")).toEqual({ kind: "loop" });
+  });
+});
+
+describe("taps: queue a jump, or cancel the one already queued", () => {
+  const playing = (over: Partial<Extract<Transport, { status: "playing" }>> = {}): Transport => ({
+    status: "playing",
+    scope: ARR,
+    at: pos(0, 0),
+    ...over,
+  });
+  const STOPPED: Transport = { status: "stopped", scope: ARR };
+
+  it("a chord: jump to it; tap it again to cancel", () => {
+    const j: Jump = { kind: "chord", arrIdx: 1, bar: 2, chordIndex: 3 };
+    expect(chordTap(STOPPED, 1, 2, 3)).toEqual(j);
+    expect(chordTap(playing({ jump: j }), 1, 2, 3)).toBeUndefined();
+    // The same chord in another entry, or another chord, replaces it.
+    expect(chordTap(playing({ jump: j }), 0, 2, 3)).toEqual({ ...j, arrIdx: 0 });
+    expect(chordTap(playing({ jump: j }), 1, 0, 0)).toEqual({ ...j, bar: 0, chordIndex: 0 });
+  });
+
+  it("a section and a key, the same way", () => {
+    expect(sectionTap(STOPPED, 2)).toEqual({ kind: "section", arrIdx: 2 });
+    expect(sectionTap(playing({ jump: { kind: "section", arrIdx: 2 } }), 2)).toBeUndefined();
+    expect(sectionTap(playing({ jump: { kind: "section", arrIdx: 1 } }), 2)).toEqual({
+      kind: "section",
+      arrIdx: 2,
+    });
+    expect(keyTap(STOPPED, 3)).toBe(3);
+    expect(keyTap(playing({ keyJump: 3 }), 3)).toBeUndefined();
+    expect(keyTap(playing({ keyJump: 3 }), 4)).toBe(4);
   });
 });

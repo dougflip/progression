@@ -59,14 +59,28 @@ export function swingText(amount: Swing): string {
   return preset ? `${preset.name} swing` : `Swing ${Math.round(amount * 100)}%`;
 }
 
-/** What a meter change dropped from a section: content past a bar's new end. */
+/**
+ * What a change cut from a section: chords, hits and notes dropped (they started past
+ * the new end), and chords and notes that now end earlier (they ran past it).
+ */
 export interface Cut {
   chords: number;
   hits: number;
   notes: number;
+  shortChords: number;
+  shortNotes: number;
 }
 
-export const isEmptyCut = (c: Cut): boolean => c.chords + c.hits + c.notes === 0;
+export const emptyCut = (): Cut => ({
+  chords: 0,
+  hits: 0,
+  notes: 0,
+  shortChords: 0,
+  shortNotes: 0,
+});
+
+export const isEmptyCut = (c: Cut): boolean =>
+  c.chords + c.hits + c.notes + c.shortChords + c.shortNotes === 0;
 
 /** A section that lost content in a change. */
 export interface SectionCut {
@@ -79,7 +93,8 @@ export interface SectionCut {
  * A section's content in a new meter. The section keeps its bars, and each bar
  * keeps its place: a tick at offset `o` in bar `b` moves to offset `o` in bar `b`
  * of the new meter. A chord, hit or note that starts past a bar's new end is
- * dropped (and counted); a chord or note that ran past it ends there. A chord that
+ * dropped (and counted); a chord or note that ran past it ends there (and is counted
+ * as shorter). A chord that
  * ended at a bar line still ends at it, so a chord that filled a bar still does.
  */
 export function remeterSection(
@@ -88,7 +103,7 @@ export function remeterSection(
   to: R<Meter>,
 ): { section: Section; cut: Cut } {
   const copy = structuredClone(section) as Section;
-  const cut: Cut = { chords: 0, hits: 0, notes: 0 };
+  const cut = emptyCut();
   const oldLen = barLength(from);
   const newLen = barLength(to);
   if (oldLen === newLen) return { section: copy, cut };
@@ -104,6 +119,8 @@ export function remeterSection(
     const bar = Math.floor(t / oldLen);
     return bar * newLen + Math.min(t % oldLen, newLen);
   };
+  /** The end ran past its bar's new end, so the event ends earlier in its bar. */
+  const clipped = (t: number): boolean => t % oldLen > newLen;
   /** Moves a timed event, or counts it as dropped. */
   const move = <E extends { start: number; duration: number }>(
     events: E[],
@@ -115,6 +132,7 @@ export function remeterSection(
         cut[kind]++;
         return [];
       }
+      if (clipped(e.start + e.duration)) cut[kind === "chords" ? "shortChords" : "shortNotes"]++;
       return [{ ...e, start: s, duration: end(e.start + e.duration) - s }];
     });
 

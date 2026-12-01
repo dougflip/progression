@@ -4,6 +4,7 @@ import { blankSong } from "./blank";
 import { generateSong } from "./generate";
 import {
   chordInspector,
+  followCell,
   gridChoices,
   gridView,
   lengthText,
@@ -138,6 +139,19 @@ describe("gridView", () => {
   });
 });
 
+describe("following the playhead", () => {
+  it("stays put while the playhead is in view, else turns to its bar", () => {
+    // 16 cells a bar, 16 visible.
+    expect(followCell(5, 0, 16, 16)).toBeUndefined();
+    expect(followCell(16, 0, 16, 16)).toBe(16);
+    expect(followCell(40, 16, 16, 16)).toBe(32);
+    // Wrapping back to bar 1 of a looped section.
+    expect(followCell(0, 48, 16, 16)).toBe(0);
+    // Less than a bar fits: the playhead's own cell.
+    expect(followCell(12.5, 0, 10, 16)).toBe(12);
+  });
+});
+
 describe("inspectors", () => {
   it("a chord's steps stay within its neighbours", () => {
     const s = song({
@@ -147,17 +161,16 @@ describe("inspectors", () => {
       ],
     });
     expect(chordInspector(s, A, 0, "C", "eighth")).toMatchObject({
+      harmony: { root: { degree: 1 }, quality: "major" },
       place: "bar 1",
       length: "1 bar",
-      canEarlier: false,
-      canLater: false,
-      canShorter: true,
-      canLonger: false,
+      steps: { earlier: undefined, later: undefined, shorter: 168, longer: undefined },
     });
-    expect(chordInspector(s, A, 1, "C", "eighth")).toMatchObject({
-      canEarlier: false,
-      canLater: true,
-      canLonger: true,
+    expect(chordInspector(s, A, 1, "C", "eighth")!.steps).toEqual({
+      earlier: undefined,
+      later: 216,
+      shorter: 72,
+      longer: 120,
     });
     expect(chordInspector(s, A, 5, "C", "eighth")).toBeUndefined();
   });
@@ -172,7 +185,10 @@ describe("inspectors", () => {
       },
     });
     const v = noteInspector(s, A, 0, "Eb", "eighth")!;
-    expect(v).toMatchObject({ canEarlier: false, canLater: false, canShorter: false, label: "R" });
+    expect(v).toMatchObject({
+      steps: { earlier: undefined, later: undefined, shorter: undefined, longer: 48 },
+      label: "R",
+    });
     expect(v.degrees[2]).toBe("G");
     expect(v.chromatic[1]).toBe("E");
   });

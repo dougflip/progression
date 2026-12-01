@@ -18,6 +18,8 @@ import {
   type PatchRef,
   type Practice,
   type Role,
+  type ChordEvent,
+  type Section,
   type SectionId,
   type Song,
   type TakeId,
@@ -426,6 +428,14 @@ export interface TokenView {
   length: string | undefined;
 }
 
+/**
+ * A song card's token: a chord (`index` in the section's `chords`), or a gap, where no
+ * chord sounds (before, between or after the chords).
+ */
+export type SongTokenView =
+  | (TokenView & { kind: "chord"; index: number })
+  | { kind: "gap"; bars: number; length: string | undefined };
+
 /** A backing section's token: a chord of its progression. */
 export interface BackingTokenView extends TokenView {
   /** It has its own `:bars` (else the section's bars-per-chord). */
@@ -456,7 +466,8 @@ export type SectionCardView =
     })
   | (CardBase & {
       kind: "song";
-      tokens: TokenView[];
+      /** Empty when the section has no chords. */
+      tokens: SongTokenView[];
       meter: Setting<R<Meter>>;
       /** Its meter isn't the song's (shown by the bars). */
       ownMeter: boolean;
@@ -473,6 +484,32 @@ function lengthText(ticks: number, meter: R<Meter>): string | undefined {
   if (ticks % bar === 0) return plural(ticks / bar, "bar");
   const beats = ticks / beatLength(meter);
   return plural(Math.round(beats * 100) / 100, "beat");
+}
+
+/** A song section's chords as tokens, with a gap token wherever no chord sounds. */
+function songTokens(section: R<Section>, meter: R<Meter>, key: KeyName): SongTokenView[] {
+  if (section.chords.length === 0) return [];
+  const bar = barLength(meter);
+  const tokens: SongTokenView[] = [];
+  const gap = (from: number, to: number) => {
+    if (to > from)
+      tokens.push({ kind: "gap", bars: (to - from) / bar, length: lengthText(to - from, meter) });
+  };
+  let at = 0;
+  section.chords.forEach((c: R<ChordEvent>, index: number) => {
+    gap(at, c.start);
+    tokens.push({
+      kind: "chord",
+      index,
+      numeral: formatNumeral(c),
+      name: chordName(c, key),
+      bars: c.duration / bar,
+      length: lengthText(c.duration, meter),
+    });
+    at = c.start + c.duration;
+  });
+  gap(at, section.bars * bar);
+  return tokens;
 }
 
 /** Every section of the doc as a card, chord names in `key`. */
@@ -541,12 +578,7 @@ function songCards(song: R<Song>, key: KeyName): SectionCardView[] {
       name: s.name,
       bars: s.bars,
       color: i % SECTION_COLORS,
-      tokens: s.chords.map((c) => ({
-        numeral: formatNumeral(c),
-        name: chordName(c, key),
-        bars: c.duration / barLength(meter),
-        length: lengthText(c.duration, meter),
-      })),
+      tokens: songTokens(s, meter, key),
       plays: playsOf(song, s.id),
       tempo: st.tempo,
       meter: st.meter,

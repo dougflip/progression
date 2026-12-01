@@ -506,9 +506,15 @@ function checkProgressionBars(
   }
 }
 
+/** A part a groove makes: the drums or the bass line. */
+export const GroovePart = z.enum(["drums", "bass"]);
+export type GroovePart = z.infer<typeof GroovePart>;
+
 /**
  * Everything the generator needs to (re)build a section. Kept on Song sections for "Regenerate".
  * `drumsStyle` / `bassStyle` pick each part's style; omitted = `style`.
+ * `parts`: the parts the seed's groove made; omitted = both. A section that had no seed
+ * gets one when one part is started over from a groove, and the other part stays its own.
  */
 export const SectionSeed = z
   .strictObject({
@@ -519,8 +525,14 @@ export const SectionSeed = z
     bass: Variant,
     drumsStyle: StyleRef.optional(),
     bassStyle: StyleRef.optional(),
+    parts: nonEmpty(GroovePart).optional(),
   })
-  .superRefine(checkProgressionBars);
+  .superRefine(checkProgressionBars)
+  .superRefine((seed, ctx) => {
+    if (seed.parts && new Set(seed.parts).size !== seed.parts.length) {
+      ctx.addIssue({ code: "custom", path: ["parts"], message: "lists a part twice" });
+    }
+  });
 export type SectionSeed = z.infer<typeof SectionSeed>;
 
 // ─────────────────────────────────────────────────────────────────────────────

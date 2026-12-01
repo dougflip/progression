@@ -21,6 +21,8 @@ export interface KeypadProps {
   onClose: () => void;
   /** Show the 1 / 2 / 4 bars keys (a song's chords set their length in the inspector). */
   bars?: boolean | undefined;
+  /** Why the last press wasn't used (the card says so too). */
+  problem?: string | undefined;
 }
 
 export function Keypad(props: KeypadProps) {
@@ -45,6 +47,10 @@ export function Keypad(props: KeypadProps) {
           Close
         </button>
       </div>
+      {props.problem && (
+        // Not an alert: the card's copy of it is.
+        <p className="sec-problem kp-problem">{props.problem}</p>
+      )}
       <div className="kp-row" role="group" aria-label={props.onBass ? "Bass note" : "Degree"}>
         {view.degrees.map((d) => (
           <button
